@@ -1,4 +1,4 @@
-// Settings checks in the real Electron app: typing in the Point Size and Custom
+// Settings checks in the real Electron app: typing in the font size and Custom
 // Width boxes, and Saved Themes > Restore Default Theme (its confirmation is
 // answered by the test). Needs a graphical session or Xvfb.
 // Usage: node tests/settings-smoke.cjs
@@ -48,12 +48,12 @@ async function main() {
   await page.waitForSelector('[data-document-id][aria-hidden="false"] .tiptap', { timeout: 15000 });
   await dispatch('settings');
   await page.locator('#font-size').waitFor();
-  // The size box is labeled with its range (since 1.3).
-  assert.equal(await page.locator('label[for="font-size"]').innerText(), 'Point Size (12-24)');
-  assert.equal(await page.getByLabel('Point Size (12-24)', { exact: true }).getAttribute('id'), 'font-size');
+  // The size box identifies the CSS pixel unit used for both profiles.
+  assert.equal(await page.locator('label[for="font-size"]').innerText(), 'Font size (px)');
+  assert.equal(await page.getByLabel('Font size (px)', { exact: true }).getAttribute('id'), 'font-size');
   assert.equal(await page.getByText('Size', { exact: true }).count(), 0);
 
-  // Point Size: typed numbers take effect; out-of-range numbers move into range.
+  // Font size: typed numbers take effect; out-of-range numbers move into range.
   let result = await typeInto('#font-size', '18');
   assert.deepEqual(result, { whileTyping: '18', after: '18' });
   assert.equal((await settings()).editorFont.baseFontSize, 18);
@@ -71,7 +71,7 @@ async function main() {
   await page.keyboard.press('ArrowUp');
   assert.equal(await page.locator('#font-size').inputValue(), '14');
   assert.equal((await settings()).editorFont.baseFontSize, 14);
-  console.log('PASS: Settings > Point Size (12-24) is labeled so, accepts typed sizes, moves out-of-range sizes into 12-24, and still steps with the arrow keys');
+  console.log('PASS: Settings > Font size (px) is labeled so, accepts typed sizes, moves out-of-range sizes into 12-24, and still steps with the arrow keys');
 
   // Custom Width has the same kind of box.
   await page.locator('#editor-width').selectOption('custom');
@@ -114,7 +114,7 @@ async function main() {
   assert.equal(restored.toolbarIconScale, 1);
   assert.deepEqual(restored.customColorsLight, {});
   assert.deepEqual(restored.customColorsDark, {});
-  assert.equal(await page.locator('#font-size').inputValue(), '15');
+  await page.waitForFunction(() => document.getElementById('font-size')?.value === '15');
   assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), true);
   assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--color-bg')), 'rgb(22, 20, 19)');
   console.log('PASS: Restore Default Theme asks first, then restores colors, typography and User Interface settings, keeping Dark, Startup and Smart Typography');

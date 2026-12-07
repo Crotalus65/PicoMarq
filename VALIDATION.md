@@ -1,56 +1,146 @@
-# PicoMarQ 1.3.4 — validation and release status
+# PicoMarQ 1.7.0 release checks
 
-**Change since 1.3.3** (`history/changes-since-1.3.3.patch`): a newer engine, and nothing else in the program.
+## What was not checked
 
-- **Electron 44.11.5 in place of 44.6.0.** PicoMarQ runs on Electron, which carries a copy of the Chromium browser engine and of Node.js. The new release has Chromium 152.0.7977.169 (was 152.0.7977.130) and Node.js 24.22.3 (was 24.21.0). It is the same generation of Chromium with the security and bug fixes of the seventeen Electron releases since, so the page engine that the spelling features lean on is the one they were built for. Of the release notes in between, those of 44.7.0, 44.8.0, 44.9.0, 44.10.0, 44.11.0 and 44.11.5 were read: fixes, and nothing that changes a function PicoMarQ uses. Some of the fixes are to the request filter that 1.3.3's barrier against pictures on other computers is built on (two crashes, and requests made by web workers now pass through it too; PicoMarQ starts no web workers).
-- **The program is that of 1.3.3.** The compiled program in `dist/` and the main-process files in `desktop/` are byte for byte the same. In `package.json` and `package-lock.json` only the version and the entry for Electron change; no other part was moved (the lock file differs from 1.3.3's in those two entries only).
-- **The packaging script** (`scripts/package-windows.cjs`) now compares the checksum of Electron's Windows package with the published one itself, can use a copy fetched beforehand (`PICOMARQ_ELECTRON_ZIP`), and writes `RELEASE-VALIDATION.txt`. It is used again because the engine is new: every release from 1.2.4 to 1.3.3 kept the runtime files of the release before it.
-- **One test was corrected** (`tests/desktop-smoke.cjs`). Before it presses Ctrl+W in one of several windows, it now waits until every window is on the screen and the window it means has kept the focus. The reason is under “Tests” and “Found while testing” below. The program was not changed for it.
-- Version 1.3.4 in `package.json`, the documents, the text of the web page, and the executable's properties; the line for Electron in `THIRD-PARTY-NOTICES.txt` (its license text is unchanged).
+The Windows executable has not been started on Windows. Every check below ran on Linux, with the Linux build of the same Electron version (44.11.5) in a virtual display. The native file choosers and message boxes were answered by script.
 
-**What the update takes care of, and what it does not.** `npm audit` listed 19 advisories for 1.3.3 and lists 18 now (11 rated high, 3 moderate, 4 low): the one for Electron is gone. Of the others, three are in the program (TipTap, ProseMirror's handling of pasted HTML, KaTeX) and the rest in tools that only build it; none of them was touched, because updating the editing libraries changes how editing behaves and is a decision of its own. The Electron 44 line is scheduled to get fixes until about March 2, 2027 (a tentative date on Electron's schedule); after that, staying current means the next generation of the engine, which is a bigger step than this one.
+Three things were checked through a stand-in for the real thing:
 
-**Build.** `npm ci` and `npm run build` (TypeScript, Vite) with Node 22.23.5 / npm 10.9.9. The stylesheet (`index-CyLybaO3.css`), the JavaScript bundle (`index-DJg4t7ss.js`) and `index.html` are those of 1.3.3. Rebuilding this source package reproduces `dist/` byte for byte, with the `dist/` folder that comes with the source in place (see the README).
+- **Paste from Word** was checked with HTML written the way Word writes it, not with Word.
+- **Printing** was checked by printing to PDF and reading the PDF, not on paper.
+- **Files dropped on the window** were checked by giving the engine the events a real drop produces, with real files.
 
-**Tests** (Linux, Electron 44.11.5 official linux-x64 build, Xvfb, US English dictionary):
+The file association helper, `PicoMarQ.Registration.exe`, was not compiled for this release: the build machine had no C# compiler. Its source in `windows-integration/` has not changed since 1.6.1, so the package carries the helper of the 1.6.1 release, byte for byte (SHA-256 `6504347104ab1ac2614ebe8966598a8cc3a9f3e11e8c6208b5f237fc335de524`). Its own suite of 100 checks was not run again. `build-windows.cmd` and the GitHub workflow compile it as before.
 
-- `npm test`: 81 passed (37 + 44).
-- In the real app: `tests/paragraph-smoke.cjs` (10 checks), `tests/find-smoke.cjs` (13), `tests/undo-smoke.cjs` (5), `tests/pictures-smoke.cjs` (6), `tests/ignore-smoke.cjs` (12), `tests/dictionary-smoke.cjs` (5), `tests/spelling-smoke.cjs` (7), `tests/desktop-smoke.cjs` (19), `settings-smoke.cjs`, `word-count-smoke.cjs`, `typography-smoke.cjs`, `startup-smoke.cjs`, `close-restore-smoke.cjs`, `close-command-smoke.cjs`, `npm run test:equivalence`, `tests/theme-browser-smoke.py` and `tests/colors-browser-smoke.py`: all passed. They are the tests of 1.3.3, except for the wait added to the desktop check (next point). The tests of the spelling features are the ones that depend most on the engine's inner workings (when Chromium rechecks, how it keeps its marks, where it puts the caret at the end of a document); they passed without a change.
-- **The desktop check failed once, and the fault was in the check.** In the first run on the files from the Windows ZIP, its step “close a window with Ctrl+W and answer Cancel” failed: a different window had closed. It passed the next 19 runs, so the machine was kept busy to bring the fault out (three processes that do nothing but use its two processors). The check then failed in 2 of 6 runs on the new engine and in 2 of 6 on the old one, at the same two steps, and each time the window created last had closed in place of the one the key was sent to. The check sent its key straight after asking for the focus, and the key was faster than the focus (“Found while testing” below). With the wait in place it passed 8 of 8 runs on the busy machine with the new engine, 8 of 8 with the old one, and 6 of 6 on a quiet machine.
-- The paragraph, Find and Ignore All tests were each run several times in a row on the new engine without a failure.
-- The safeguards of 1.3.3 were taken out in turn again, on the new engine, and each test failed where it had failed on the old one (thirteen cases, and the empty filler a second time with the test's counts of its length left out): the tests still tell a working safeguard from a missing one.
-- The packaged `resources/app` from the Windows ZIP passed the paragraph, Find, Undo, pictures, Ignore All, dictionary, spelling, settings and desktop checks (the desktop check as corrected).
+## Build
 
-**Compared with 1.3.3 on the old engine** (same machine; for the speed figures the two versions were run in turn):
+The Windows x64 archive was built in a fresh folder that held the source and nothing else, as the README describes: `npm ci`, then `npm run package:windows`, with Node 22.23.5, npm 10.9.9 and Electron 44.11.5. The packaging script compared Electron's official Windows package with the checksum in the pinned `electron` npm package (`2938040ee81382bb8a99954425a316fee17f23d55f5be0ef413275f7e793c8af`) and put the PicoMarQ name, version and icons on the executable. Afterwards the finished ZIP was unpacked again and all 184 of its files were compared with the staged release. The executable is a 64-bit Windows GUI program and reports version 1.7.0; it holds the application icon and the two document icons, nine sizes each.
 
-- *What it looks like.* Pictures of the window with eighteen documents, each ending in a different kind of block (one of them also scrolled to its end): eighteen of the nineteen pictures are the same to the pixel. In the nineteenth, a table, one pixel differs by one step of gray, and that pixel differs between two runs of the same version as well.
-- *Speed, in the 2 MB document* (248,000 words; four runs each unless said otherwise): typing 32–37 ms per key (31–36 ms on the old engine); with Find open 30–35 ms (36 ms); Find shows its 404 matches 145–183 ms after the last key (159–188 ms); Next 16–18 ms (17–20 ms); closing Find 175–323 ms (179–264 ms; this one varies most from run to run on both); a new paragraph 98–126 ms (102–120 ms; two runs of eight); a blinking recheck brings the red line at the far end back after 2.7–3.5 seconds (2.9–3.4 seconds; twelve measurements each); the quiet check after 2.9–3.7 seconds (3.1–3.4 seconds when 1.3.3 was tested). None of the differences is larger than the difference between two runs of the same version.
-- *The quiet check in the long test paragraph* brings the lost red line back after 1.38–1.44 seconds (1.39–1.45 on the old engine; eight tries each).
-- *A recheck cut short by a visit to the Find box* was made up for when the caret came back in 30 of 30 tries (85 of 86 on the old engine).
-- *The same data folder with both versions.* 1.3.3 on the old engine, then 1.3.4 on the new one, then each once more, all on one data folder: every start restored the document of the run before, a word added to the custom dictionary by one version was known to the other, the program's own files (`session.json`) stayed readable, and neither engine complained about the other's files. Going back to 1.3.3 is therefore possible.
+Compared with the 1.6.1 package by checksum, 167 of the 184 files are the same, among them the whole Electron runtime and the helper. Three are new: `CHANGES.md`, `USER-GUIDE.md` and `resources/app/desktop/pictures.cjs`. Fourteen changed: the executable (its version), the four files of the compiled program in `resources/app/dist`, four files of the main process (`main.cjs`, `preload.cjs`, `store.cjs`, `toolbar-layouts.json`), `package.json`, `START-HERE.txt`, `KEYBOARD-SHORTCUTS.md`, `RELEASE-VALIDATION.txt` and `Toolbars/Full.toolbar.json`.
 
-**Windows portable distribution.** Built by `npm run package:windows` from Electron's official Windows package, `electron-v44.11.5-win32-x64.zip` (158,322,092 bytes). Its SHA-256 was compared with two lists: the one inside the `electron` npm package (which `package-lock.json` pins) and `SHASUMS256.txt` on Electron's release page. Checked independently of the script that builds the package, with `pefile`:
+This file was completed after that, with the results and the checksums. To make sure the source ZIP as delivered gives the same program, the finished source ZIP was extracted and built once more: the compiled program came out byte for byte the same as the one in the package.
 
-- All 71 runtime files of Electron's package are in the PicoMarQ package unchanged. Electron's sample application is left out. Beside the runtime there are `PicoMarQ.exe`, `START-HERE.txt`, `RELEASE-VALIDATION.txt`, `KEYBOARD-SHORTCUTS.md`, `APP-LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` and the program in `resources/app`, whose `dist/` and `desktop/` equal this source.
-- `PicoMarQ.exe` is Electron's `electron.exe` with the PicoMarQ icon, name and version: the same size, every section but the resource section identical, the headers identical, the entry point the same; in the resource section the icon (nine images, the same as in 1.3.3 and in `app.ico`) and the version information differ, and the 45 other resources, the manifest among them, are Electron's. Neither file is signed, as before.
-- The names of the runtime files are the same as in 1.3.3, so an update that replaces the folder's contents leaves nothing old behind.
+Everything in the next two sections ran against that build, in the folder it was built in.
 
-Electron's Windows package SHA-256: `2938040ee81382bb8a99954425a316fee17f23d55f5be0ef413275f7e793c8af`
-Electron's `electron.exe` SHA-256: `376ad076899379c865fbcd28f45087f03b46a823ce1f66376df776e1f0244dd6`
-1.3.4 executable SHA-256: `eb8955f3054be917a8123a9b1f16be07fb5f4423d66649d9b5c97a7aed0ae898`
+## Tests in the source
 
-**Limitations.**
+| Command | Result |
+| --- | --- |
+| `npm test` | All 135 tests pass (1.6.1 had 106). New files: `links`, `pictures`, `markdown-parse`. More cases in: `smart-typography`, `find-text`, `word-count`, `markdown-escape`, `plain-text-encoding`. |
+| `node tests/<name>-smoke.cjs`, 18 scripts | All pass: `desktop`, `close-command`, `close-restore`, `startup`, `convert-markdown`, `plain-text-encoding`, `settings`, `typography`, `text-typography`, `toolbar-text-desktop`, `undo`, `pictures`, `word-count`, `find`, `ignore`, `dictionary`, `paragraph`, `spelling`. |
+| `npm run test:equivalence` | Passes: 64 documents, 3392 edited states, 93 documents saved and read back. |
+| `python tests/theme-browser-smoke.py` and `python tests/colors-browser-smoke.py` | Both pass, run with Chrome (`CHROMIUM_EXECUTABLE`). |
 
-- **Not run on Windows, and this time that matters more.** Through 1.3.3 the runtime files were those of earlier releases, which had been in use on Windows; only the program's own files were new. Now every file of the runtime is new. What stands behind it: it is Electron's own published build, unchanged; the Linux build of the same release runs every test; and the executable differs from Electron's only in icon, name and version. What is missing is a run on Windows itself. Keep the 1.3.3 folder until 1.3.4 has been used for a while; both work on the same settings and drafts.
-- The limitations of 1.3.3 stand unchanged: the rechecks that blink (after a paste, Replace, Ignore All, Clear Custom Dictionary and a return from the source view); the red lines that stay away while the caret is in the Find box if it was opened within a second of such a recheck; the second and a half before a red line returns after Bold, Italic or Enter in a long paragraph; Find's list of at most 500 matches; pictures on a second computer's share not shown, and pictures on the web fetched as before. The picture change of 1.3.3 is about what Windows does when a file on another computer is asked for, which cannot be watched on Linux.
+Some of these tests describe the program as it was, and were changed where 1.7.0 changes the program on purpose:
 
-**Found while testing, the same in earlier versions, and not changed.**
+| Test | What changed in it |
+| --- | --- |
+| `desktop-smoke` | The menu row is File, Edit, View, Insert, Format, Help. View has Outline. Help has five items. Tooltips name their keys. The toolbar is expected to stay in Markdown Source. |
+| `dictionary-smoke`, `typography-smoke`, `text-typography-smoke` | Settings has five groups. Smart Typography and Clear Custom Dictionary are under Writing. |
+| `theme-browser-smoke`, `colors-browser-smoke` | Saved Themes is inside Appearance. Settings is opened with Ctrl+comma, because the percentage in the status bar now opens the zoom list. |
+| `toolbar-text-desktop-smoke` | Command names (“Inline Code”); Customize Toolbar has Cancel and no Close. |
+| `find-smoke`, `ignore-smoke`, `paragraph-smoke`, `word-count-smoke`, `text-typography-smoke` | The Find box reads “Find…”. |
+| `markdown-equivalence` | New documents: footnotes, citations, comments, `<sup>`, `<sub>`, `<mark>`; and files opened and saved again (wrapped paragraphs, hard line breaks, files ending in a list or a picture, front matter). |
 
-- *A key pressed in the instant a large document appears can be undone by the program.* After a document is loaded, the program restores the writing position in two steps, one screen frame apart, and each sets the scroll position. With the 2 MB document that frame lasts about a fifth of a second. Ctrl+End pressed in between puts the caret at the end, and the second step puts the window back at the top; pressed within about a hundredth of a second after it, the window moves and the caret stays. In these tests a key sent the moment the document was shown hit that gap about one time in ten, on either engine, mostly in the first window after the program starts. A scroll made between the two steps is undone in 1.3.2 in the same way. Pressing the key again does what was meant.
-- *A menu shortcut acts on the window that has the focus when its command runs.* The windows share one menu, and the command of a shortcut (Ctrl+W, Ctrl+S, Ctrl+F and the rest) runs a moment after the key press, for the window that has the focus then. With a keyboard that is the window the key was pressed in, unless the focus moves in that moment, as it does when a new window appears. A test sends its key by program, and there the order matters. With two windows open and the focus on the second, on either engine: Ctrl+W sent to the first window without asking for the focus did nothing; sent straight after asking for the focus, it closed the second window (5 of 5 tries); sent once the first window had the focus, it closed the first. The desktop check sent its key straight after asking, which worked as long as the window it meant had the focus already, and failed when a window created a moment earlier had just taken it. A window with unsaved changes asks before it closes, whichever window the command reaches, so no writing is lost this way. The 1.3.3 program does the same, and it was left as it is; the check now waits.
-- *The formatted view writes Markdown its own way.* A file is rewritten as a whole when it is saved after an edit in the formatted view (the Markdown source view saves exactly what is in it). 72 small files from other sources were opened, edited without changing anything, and saved. Text, headings, emphasis, quotations, links, images, lists, front matter and math came back with the same meaning, in PicoMarQ's notation: `*` for italics, `-` for list items, `#` headings, `---` rules, backtick fences, inline links for reference-style links, Unix line endings, no byte order mark, single blank lines, and no line break at the end of the file. These changed in meaning:
-  - Footnotes and citations in Pandoc's notation get backslashes: `[^1]` is saved as `\[^1\]`, `[@smith2020]` as `\[@smith2020\]`, `^[note]` as `^\[note\]`. PicoMarQ shows them as plain text either way, but other programs no longer read them as footnotes or citations. A command such as `\newpage` on a line of its own is saved as `\\newpage`, and a subscript `H~2~O` as `H~~2~~O` (struck through).
-  - A code block fenced with tildes (`~~~`) is not shown and is gone from the saved file. Code blocks fenced with backticks or indented are kept.
-  - HTML is dropped: a comment disappears, and tags such as `<sub>`, `<span>`, `<kbd>` or `<div>` are removed while the text inside them stays. `<u>` and `<br>` are understood. The entity `&nbsp;` becomes an ordinary space; other entities (`&amp;`, `&mdash;`) are shown and saved as written. A non-breaking space character is kept.
-  - In tables, the alignment of columns (`:---:`, `---:`) is lost. A link around an image is lost. Two paragraphs in one list item become one, and blank lines between list items go.
-  - A file that ends with a list, a table, an image, a math block or a quotation gets an empty last line with one space in it.
+One change is to how a test looks at the screen, not to what it expects. The spelling tests read the red lines from a picture of the window. The Find bar is now a strip above the text, so opening it moves the text down, and a picture taken at that moment could show the frame from before the move, with the lines in the old places. `spelling-harness.cjs` now waits two frames and takes the picture again if the words have moved. Measured against 1.6.1 and 1.7.0, the lines themselves never went away.
+
+`text-typography-smoke` removes its folder with a few retries: on Linux the removal sometimes failed while the program was still closing, in 1.6.1 as well.
+
+## Checks in the running program
+
+These scripts drive the real program through its windows, menus and keys. They were written for this release and are not part of the source.
+
+| Area | Checks | What was done |
+| --- | --- | --- |
+| Files | 20 | A Windows-1252 file with Windows line endings and a UTF-16 file, each opened, edited and saved in its own encoding. A file that is not text refused and left untouched. A file given at launch whose name ends in `.text`. Footnotes, citations, a comment and tags saved as written after an edit. A wrapped paragraph saved as one line. A file ending in a list. A recent file that has moved. |
+| Tab and Undo | 41 | Tab in a paragraph, a list, a code block, Markdown Source and a text file. Ctrl+Z in a box in Settings, in Settings outside a box, in the Find box and in the link box, each leaving the document as it was. Ctrl+Z and Ctrl+Y in the text. Replace and Replace All in Markdown Source and in a text file, each taken back in one step, with the typing before them still there to undo. |
+| Typing, links, paste | 17 | Quotes, apostrophes and dashes typed in the formatted view and in Markdown Source, and Backspace after a correction. A web address and a file name typed in the text. Typing after a link. An e-mail address, a file name and a web address in the link box. Ctrl+click on a link to another document, to a picture and to a missing file. Paste from a web page with a numbered list, of a passage and of bullets as Word writes them, of Markdown copied as plain text, and of plain text. |
+| Find | 8 | The strip between the toolbar and the text, and a match at the top right of the text left in view. A search for a space. Match case and Whole word, alone and together, in both views. Replace All with Whole word. The bar at the smallest window width. |
+| Pictures | 25 | Link, Embed and Cancel, and “Do this every time”. A name with spaces and brackets. The same picture twice. A picture already in the document's folder. A pasted picture. Embed Linked Pictures and Move Embedded Pictures to Files, with Undo. Save a Copy with Pictures Embedded. Save As into another folder. A picture and a document dropped on the window. An untitled document. |
+| Menus, toolbar, Help, outline, footnotes | 34 | The menu row in a Markdown window and in a text window. Check marks and gray items in Format, in both views. Commands run from Insert and Format. Insert Footnote, the way back from the note, and the numbering. The outline in both views. The toolbar in Markdown Source, Bold there, and a toolbar on several rows. The keys in the tooltips. The four Help pages from the menu and from F1, and in a text window the note and the gray parts. |
+| Settings, zoom and smaller things | 19 | The five groups and what is in each. The switches for Smart Typography (also from the Edit menu), pictures and page numbers. Typography's Reset. Zoom steps, the list of sizes at the bottom right, and choosing one. Customize Toolbar with Cancel, and the new commands in it. The link box's wording. Ctrl+W on the last text window. Heading 5 and 6. A hyphenated word in the word count. |
+| Printing | 10 | An eight-page PDF: a paragraph longer than a page, ordinary paragraphs split at the foot of a page, the page numbers on and off, the comment left out, the same pages and type size at another zoom, white paper in Dark mode. A text file of five pages. |
+
+## The program files of the package
+
+The `resources/app` folder was taken out of the finished ZIP and put into the Linux build of Electron 44.11.5 with the executable renamed, so that the program ran as a packaged program and not from the source folder. Ten checks:
+
+- Started with a file named `notes.text`: the file opens.
+- Started a second time while the first was running, from another folder, with `chapter two.md` and `list.txt`, then with `draft.text`, then with no file. This is what Windows does when a file is double-clicked. Each time the second program handed its files to the first and ended; the Markdown file opened in a Markdown window and the text file in a text window.
+- Help > License Notices showed the notices, read from the program folder. Help > User Guide opened.
+- Insert > Picture asked, and linked the picture.
+
+| File | SHA-256 |
+| --- | --- |
+| PicoMarQ-Windows-x64-1.7.0.zip | `69695ee143a7616dacd0826ce4d09238264d3e312cfa256ecb1aafe49d763b41` |
+| PicoMarQ.exe | `c767c012913bd22174b81284d37963c1a8ad5229c46f6ba071a60cfb48fded64` |
+
+---
+
+# PicoMarQ 1.6.1 release checks
+
+The Windows x64 archive was built from a clean renderer output directory with Node 24.22.3, the locked npm dependencies and Electron 44.11.5. The packaging script verified the official Electron archive's checksum, branded the executable and compiled the file association helper. All 181 files in the finished ZIP were compared with the staged release. The executable is a 64-bit Windows GUI application and reports version 1.6.1.
+
+## Plain-text files
+
+All 106 tests run by `npm test` passed after `npm run build`, including 16 new tests in `tests/plain-text-encoding.test.cjs`. They exercise open, ordinary save, saving a new copy, byte-order marks, byte order, mixed line endings on an unchanged save, and a file edited externally during a save. They also check that invalid Unicode in a marked file, unrecognized binary data, and canceled encoding conversions leave the original bytes intact. A separate check exercised opening, editing and saving each of the 123 defined high bytes in Windows-1252.
+
+Three desktop checks ran with Linux Electron. The encoding and conversion checks also exercised the application files packaged for Windows. Native file pickers and confirmation dialogs received scripted responses.
+
+| Command | Checks |
+| --- | --- |
+| `node tests/plain-text-encoding-smoke.cjs` | Open Windows-1252 at launch, edit and save, cancel a UTF-8 conversion on Save and on Close, accept the conversion, then use File > Open, Save and Revert with UTF-16BE. |
+| `node tests/toolbar-text-desktop-smoke.cjs` | Open and reopen literal UTF-8 text, preserve its signature and CRLF line endings, and exercise the default toolbar. |
+| `node tests/convert-markdown-smoke.cjs` | Convert saved and untitled text to Markdown, handle canceled and rejected paths, retain current edits, restore recovered drafts, and use Save As. |
+
+The registration suite also passed its 100 isolated checks under Mono. The Windows executable has not been launched on a native Windows desktop for this release.
+
+| File | SHA-256 |
+| --- | --- |
+| PicoMarQ-Windows-x64-1.6.1.zip | `9df52ff837a9f5809a55481f7ad4d8fd75aa48d1fa10aada37ec9d8ab427db63` |
+| PicoMarQ.exe | `e77a75a9699b65335c91abd50d99d6b9d71c20bd220d323100b25dcbb80605cd` |
+
+---
+
+# PicoMarQ 1.6.0 release checks
+
+## Editor and toolbar
+
+TypeScript and Vite built the renderer with Node 24.22.3. All 90 JavaScript and TypeScript unit tests passed. Toolbar tests cover the new default, migration of a saved 1.5.1 default, preservation of the user's other layouts, and saving the Prose preset after migration.
+
+Four desktop tests ran with Electron 44.11.5 in a virtual Linux display. To repeat them, build the source, run `npm test`, then run each script with Node in a graphical session.
+
+| Script under tests/ | Coverage |
+| --- | --- |
+| desktop-smoke.cjs | Open, save, revert, native menus, shortcuts, undo and recovery across windows. |
+| toolbar-text-desktop-smoke.cjs | Default toolbar, customization and reset, opening a TXT file, literal characters, UTF-8 BOM and CRLF. |
+| convert-markdown-smoke.cjs | Markdown and plain-text View menus across simultaneous windows, saved and untitled conversions, canceled or rejected destinations, Save As, source font and recovered drafts. This test also passed against the application resources staged for Windows. |
+| settings-smoke.cjs | Typography controls, editor width and restoring a theme. |
+
+A separate window-system check read the displayed native window icon pixels from the packaged application resources in Linux Electron. It confirmed red in both Markdown views, blue for saved and untitled text, independent colors in simultaneous windows, and color changes after Save As and Convert to Markdown. The Windows Settings button in the packaged renderer was also exercised with stand-ins for the Windows services. It requested the PicoMarq Default apps page, fell back to the general Default apps page when the first request failed, and displayed a registration error with the button available for retry.
+
+## Windows file associations
+
+The C# registration tests passed all 100 checks against isolated temporary registry keys using Mono. They covered both extensions, the exact chooser label, per-type icons and open commands, repeated launches, a moved portable folder, competing entries, and preservation of existing default selections and hashes.
+
+A second integration check used the registration implementation from the released File Types 1.1 executable. After 1.6 took over both existing ProgIDs, the selected file types still pointed to those ProgIDs, the icon paths pointed into PicoMarQ.exe, and running the old helper's registration or removal routines left the 1.6 registration intact.
+
+To run the isolated registration suite on Windows, open Command Prompt in the source folder and run the following commands.
+
+```bat
+"%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:"%TEMP%\PicoMarQ-RegistrationTests.exe" windows-integration\FileTypes.cs windows-integration\tests\RegistrationTests.cs
+"%TEMP%\PicoMarQ-RegistrationTests.exe"
+```
+
+## Release artifacts
+
+The Windows x64 build used the official Electron 44.11.5 archive after verifying its SHA-256 against the pinned Electron package. The packaging script checked the executable's code and data sections, entry point, version fields, icon resources and relocation positions.
+
+An independent read of the finished Windows ZIP verified its integrity and compared every one of its 180 files with the staged release. The embedded toolbar matched all 19 entries of the supplied JSON in order. All nine frames in each native executable icon group were byte-identical to the source artwork. Group 1 holds the original application icon, group 43001 the red MD document and group 43002 the blue TXT document. Both document icons also matched the released 1.1 helper assets byte for byte. The executable reports ProductName PicoMarQ, FileDescription PicoMarq and version 1.6.0.
+
+| Windows download or file | SHA-256 |
+| --- | --- |
+| PicoMarQ-Windows-x64-1.6.0.zip | `9ab453c3d5468b3b35a248bd2ee062c10d7a8314f82108d2e8b5e98e66ebf612` |
+| PicoMarQ.exe | `04469a662b65d677fc39f4d6c918d3c74044f8b9da016f6378c8f89ef31f794f` |
+
+The Windows executable was cross-built. Launching it on a native Windows 11 desktop and viewing the associations in Explorer and Default apps remain manual checks.

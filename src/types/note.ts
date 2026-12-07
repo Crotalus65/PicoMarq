@@ -17,17 +17,25 @@ export interface ThemeSettings {
   mode: "light" | "dark" | "system";
 }
 
-export type FontFamily = "system-sans" | "serif" | "monospace" | "system-font";
+export type FontFamily = "system-sans" | "serif" | "monospace" | "ibm-plex-mono" | "system-font";
 export type TextDirection = "auto" | "ltr" | "rtl";
 export type EditorWidth = "full" | "custom";
 export type StartupBehavior = 'restore' | 'new';
+export type PictureInsert = 'ask' | 'link' | 'embed';
 
-export interface EditorFontSettings {
+export interface FontSettings {
   baseFontFamily?: FontFamily;
   systemFontFamily?: string;
-  baseFontSize?: number; // in px, default 16
-  boldWeight?: number; // 600, 700, 800 for headings and bold text
-  lineHeight?: number; // default 1.6
+  baseFontSize?: number; // CSS pixels at 100% text zoom
+  lineHeight?: number;
+}
+
+export interface EditorFontSettings extends FontSettings {
+  boldWeight?: number;
+}
+
+export interface PlainTextFontSettings extends FontSettings {
+  textWeight?: number;
 }
 
 // Customizable theme color keys (maps to CSS --color-* variables)
@@ -57,12 +65,20 @@ export interface Settings {
   /** Behavior on the next launch; existing profiles default to restore. */
   startupBehavior?: StartupBehavior;
   editorFont?: EditorFontSettings;
+  plainTextFont?: PlainTextFontSettings;
   editorWidth?: EditorWidth;
   customEditorWidthPx?: number;
   interfaceZoom?: number;
   toolbarIconScale?: 1 | 1.5 | 2;
+  toolbarLayout?: string[];
   /** Curly quotes, em dashes and ellipses as you type (default on). */
   smartTypography?: boolean;
+  /** The heading outline beside the text (default off). */
+  outlineOpen?: boolean;
+  /** A picture added to a document: ask each time (the default), link it, or embed it. */
+  pictureInsert?: PictureInsert;
+  /** Page numbers at the foot of printed pages (default on). */
+  printPageNumbers?: boolean;
   customColorsLight?: CustomColors;
   customColorsDark?: CustomColors;
 }

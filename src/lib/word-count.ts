@@ -2,10 +2,23 @@ import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model";
 
 const segments = new Intl.Segmenter(undefined, { granularity: 'word' });
 
+// A hyphen (also the non-breaking one) between two words makes them one:
+// "well-known" and "mother-in-law" are a word each, as a word processor
+// counts them. (Through 1.6.1 they counted as two and three.) A dash does
+// not join, and neither do two hyphens.
+const HYPHEN = /^[-\u2010\u2011]$/;
+
 export function countWords(text: string): number {
   let count = 0;
+  // What came just before: nothing that joins, a word, or a word and one hyphen.
+  let before: "other" | "word" | "hyphen" = "other";
   for (const segment of segments.segment(text)) {
-    if (segment.isWordLike) count++;
+    if (segment.isWordLike) {
+      if (before !== "hyphen") count++;
+      before = "word";
+    } else {
+      before = before === "word" && HYPHEN.test(segment.segment) ? "hyphen" : "other";
+    }
   }
   return count;
 }

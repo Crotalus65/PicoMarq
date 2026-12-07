@@ -22,11 +22,38 @@ const WORD = /[\p{L}\p{N}]/u;
 // What can follow "<" to begin an HTML tag, comment, or autolink.
 const TAG_START = /[A-Za-z/!?]/;
 
+// Two things in square brackets that other programs give a meaning and that
+// are therefore written as they are (1.7.0; through 1.6.1 they got
+// backslashes like any bracket, and Pandoc then printed them as plain text):
+// a footnote, [^1] in the text and "[^1]: the note" on a line of its own, and
+// a Pandoc citation, [@smith2020, p. 12; @jones1999] or [-@mills1959]. In a
+// citation the @ has to open a key right after the bracket, a space, a
+// semicolon or a hyphen, so "[write to me@example.org]" is not one.
+const FOOTNOTE = /^\[\^[^\]\s]+\]/;
+const CITATION = /^\[(?:[^[\]@\n]*[\s;])?-?@[\p{L}\p{N}_][^[\]\n]*\]/u;
+
+/** The length of a footnote or citation that starts at `at`, or 0. */
+function bracketedReference(line: string, at: number): number {
+  const rest = line.slice(at);
+  const match = FOOTNOTE.exec(rest) ?? CITATION.exec(rest);
+  return match ? match[0].length : 0;
+}
+
 /** Escape the characters that are syntax anywhere in a line. */
 function escapeInline(line: string, inTableCell: boolean): string {
   let out = "";
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
+    if (ch === "[") {
+      const length = bracketedReference(line, i);
+      if (length) {
+        out += line.slice(i, i + length);
+        i += length - 1;
+        // "[^1](x)" in the text must not come back as a link.
+        if (line[i + 1] === "(") { out += "\\("; i++; }
+        continue;
+      }
+    }
     if (ALWAYS.has(ch)) out += "\\" + ch;
     // An underscore between two word characters cannot open or close
     // emphasis, so snake_case stays readable.

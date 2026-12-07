@@ -124,11 +124,21 @@ async function startSpellingApp({ name, display }) {
   // (spelling underline), 'ignored' (no underline, first letter in an
   // ignored-word wrapper) or 'plain' (no underline).
   app.marks = async words => {
-    const rects = await app.page.evaluate(words => window.findWords(words).map(({ word, range, wrapped }) => {
-      const r = range.getBoundingClientRect();
-      return { word, x: r.x, y: r.y, w: r.width, h: r.height, wrapped, onScreen: r.top >= 0 && r.bottom + 4 <= innerHeight };
+    // The places are read after two frames have been drawn, so that the
+    // picture taken next shows the page as it is laid out now and not a
+    // frame from before a change of layout.
+    const places = () => app.page.evaluate(words => new Promise(resolve => {
+      const read = () => resolve(window.findWords(words).map(({ word, range, wrapped }) => {
+        const r = range.getBoundingClientRect();
+        return { word, x: r.x, y: r.y, w: r.width, h: r.height, wrapped, onScreen: r.top >= 0 && r.bottom + 4 <= innerHeight };
+      }));
+      let done = false;
+      const once = () => { if (!done) { done = true; read(); } };
+      requestAnimationFrame(() => requestAnimationFrame(once));
+      // A window that draws no frames (hidden) must not hold the test up.
+      setTimeout(once, 250);
     }), words);
-    return app.win.evaluate(async (window, rects) => {
+    const look = rects => app.win.evaluate(async (window, rects) => {
       const image = await window.webContents.capturePage();
       const { width, height } = image.getSize();
       const bitmap = image.toBitmap(); // BGRA
@@ -142,6 +152,17 @@ async function startSpellingApp({ name, display }) {
         return { word: r.word, state: count > 4 ? 'red' : r.wrapped ? 'ignored' : 'plain' };
       });
     }, rects);
+    // The words are placed in the page and the picture is taken by the main
+    // process, one after the other. If the text moved in between (the Find
+    // bar opens or closes above it and shifts it, since 1.7.0), the picture
+    // was read at places the words had left: look again.
+    let states;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const rects = await places();
+      states = await look(rects);
+      if (JSON.stringify(await places()) === JSON.stringify(rects)) break;
+    }
+    return states;
   };
   app.byWord = list => { const out = {}; for (const mark of list) (out[mark.word] ||= []).push(mark.state); return out; };
   app.describe = list => Object.entries(app.byWord(list)).map(([word, states]) => `${word}: ${states.join(' ')}`).join(' | ');

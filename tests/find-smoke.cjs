@@ -52,8 +52,8 @@ const allRed = Object.fromEntries(MISSPELLED.map(word => [word, 'red']));
   }, rect);
   const counter = () => page().getByText(/^\d+\/\d+\+?$/).first().innerText();
   const texts = list => list.map(entry => entry.text.toLowerCase());
-  const findBox = () => page().getByPlaceholder('Find in note...');
-  const replaceBox = () => page().getByPlaceholder('Replace with...');
+  const findBox = () => page().getByPlaceholder('Find…');
+  const replaceBox = () => page().getByPlaceholder('Replace with…');
   const steady = (samples, words) => samples.every(sample => words.every(word => sample[word]?.every(state => state === 'red')));
   const unsteady = (samples, words) => JSON.stringify(samples.find(sample => !words.every(word => sample[word]?.every(state => state === 'red'))));
   // The editor takes the keyboard a frame after it is asked to. Until then
@@ -190,6 +190,12 @@ const allRed = Object.fromEntries(MISSPELLED.map(word => [word, 'red']));
   // own, and the highlight covers the whole word across it.
   await app.rightClick('Qarth', 1);
   await app.choose('Ignore All');
+  // Ignore All has the whole document checked again: the other red lines go
+  // away for about a second and come back. Wait until that has begun, so
+  // that the look below does not catch the moment before it and let Find
+  // open in the middle of it (which it did about one time in ten, in 1.6.1
+  // as well: tests/find-smoke.cjs then failed on the lines blinking).
+  await pause(400);
   await expectMarks({ Qarth: 'ignored', peeple: 'red', recieve: 'red', definately: 'red', occured: 'red' }, 'after Ignore All');
   await command('find');
   await findBox().waitFor();

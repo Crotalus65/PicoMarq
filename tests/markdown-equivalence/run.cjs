@@ -127,6 +127,25 @@ addEscape('table-prose', '| 1. x | - y |\n| --- | --- |\n| a \\| b | \\*c\\* |\n
 addVerbatim('plain-prose', 'Ruth\'s "draft" -- with 1,200 words... and a (parenthetical) aside; 50% done!\n\nSecond paragraph: see page 12, section 3.4, or [the site](https://example.com/a_b).');
 addEscape('underline-html', 'Plain <u>under</u>, **<u>bold under</u>**, *<u>em under</u>*, ~~<u>struck under</u>~~, [<u>linked under</u>](http://e.com) and the old ++plus form++.\n', ['Plain under, bold under, em under, struck under, linked under and the old plus form.']);
 addVerbatim('underline-written-as-html', 'Keep <u>this</u> underlined, and **<u>this</u>** too.');
+// 1.7.0: Markdown the editor does not format is written back as it was read.
+// (Through 1.6.1 a save after any edit put backslashes into footnotes and
+// citations and dropped comments and the sup, sub and mark tags.)
+addVerbatim('footnotes', 'A claim.[^1] Another[^note] one, and a third.[^3]\n\n[^1]: The first note, with *emphasis* and a [link](https://example.com).\n\n[^note]: A named note.\n\n[^3]: The third.');
+addVerbatim('citations', 'As shown [@smith2020, p. 4], argued [see @doe1999; @roe2001, ch. 2] and denied [-@lee2010].');
+addVerbatim('comments', 'Text <!-- a note to self --> goes on.\n\n<!-- a comment on a line of its own -->\n\n- an item <!-- with a note -->\n\nEnd.');
+addVerbatim('sup-sub-mark', 'H<sub>2</sub>O, x<sup>2</sup>, <mark>highlighted</mark>, **<mark>bold highlight</mark>** and <u>under</u>.');
+addEscape('brackets-that-are-not-references', 'A \\[sic\\] and \\[^ not a note\\] and \\[at @ large\\].\n', ['A [sic] and [^ not a note] and [at @ large].']);
+// What opening and saving does to a whole file: the lines of a wrapped
+// paragraph become one line, and what must keep its lines keeps them.
+const opened = [];
+const addOpened = (name, md, expected) => opened.push({ name, md, expected });
+addOpened('wrapped-paragraphs', 'A paragraph that another\nprogram wrapped over\nthree lines.\n\nSecond paragraph,\nalso wrapped.\n', 'A paragraph that another program wrapped over three lines.\n\nSecond paragraph, also wrapped.');
+addOpened('hard-breaks-and-code-keep-lines', 'Line one  \nline two\\\nline three\nstill three.\n\n```\ncode line 1\ncode line 2\n```\n', 'Line one  \nline two  \nline three still three.\n\n```\ncode line 1\ncode line 2\n```');
+addOpened('front-matter-keeps-lines', '---\ntitle: x\nauthor: y\n---\n\nText that\nis wrapped.\n', '---\ntitle: x\nauthor: y\n---\n\nText that is wrapped.');
+addOpened('wrapped-in-structures', '- an item that is\n  wrapped\n- second\n\n> a quotation that\n> is wrapped\n\n# A heading\n\nText with *emphasis that\nruns over* a line.\n', '- an item that is wrapped\n- second\n\n> a quotation that is wrapped\n\n# A heading\n\nText with *emphasis that runs over* a line.');
+addOpened('ends-with-a-list', 'Text.\n\n- one\n- two\n', 'Text.\n\n- one\n- two');
+addOpened('ends-with-a-picture', 'Text.\n\n![](pictures/a%20b.png)\n', 'Text.\n\n![](pictures/a%20b.png)');
+addOpened('footnotes-after-wrapping', 'A claim[^1] that is\nwrapped.\n\n[^1]: A note that is\n    wrapped too.\n', null);
 addEscape('dashes-in-prose', 'a---b and a --- b and ---\n\n\\---\n\nx\n\\---\n', ['a---b and a --- b and ---', '---', 'x\n---']);
 
 (async () => {
@@ -188,6 +207,19 @@ addEscape('dashes-in-prose', 'a---b and a --- b and ---\n\n\\---\n\nx\n\\---\n',
       const shown = await page.evaluate(md => window.api.textOf(md), md);
       if (JSON.stringify(shown) !== JSON.stringify(text)) { failures++; console.log(`SHOWN TEXT ${name}\n  expected: ${JSON.stringify(text)}\n  shown:    ${JSON.stringify(shown)}`); }
     }
+  }
+  // Opening and saving: what is written, and that a second save changes nothing.
+  for (const { name, md, expected } of opened) {
+    const result = await page.evaluate(md => window.api.openAndSave(md), md);
+    roundTrips++;
+    if (expected !== null && result.written !== expected) { failures++; console.log(`OPEN AND SAVE ${name}\n  expected: ${JSON.stringify(expected)}\n  written:  ${JSON.stringify(result.written)}`); }
+    if (result.written !== result.rewritten) { failures++; console.log(`SECOND SAVE DIFFERS ${name}\n  first:  ${JSON.stringify(result.written)}\n  second: ${JSON.stringify(result.rewritten)}`); }
+  }
+  // Convert to Markdown: every line of a text file stays a paragraph, and
+  // converting what was converted changes nothing.
+  for (const text of ['one\ntwo\n\nthree\n', 'Dear Ann,\nThank you.\n  indented\n- a\n- b\nend\n', '# title\ntext\n> quote\nmore\n']) {
+    const result = await page.evaluate(text => { const once = window.api.plainTextToMarkdown(text); return { once, twice: window.api.plainTextToMarkdown(once) }; }, text);
+    if (result.once !== result.twice) { failures++; console.log(`CONVERT TWICE ${JSON.stringify(text)}\n  once:  ${JSON.stringify(result.once)}\n  twice: ${JSON.stringify(result.twice)}`); }
   }
   if (errors.length) { failures++; console.log('PAGE ERRORS', errors.slice(0, 5)); }
   console.log(`${corpus.length} documents, ${states} edited states compared; stock highlighter was stale in ${stale} states where the incremental one matched a fresh computation; ${roundTrips} documents round-tripped.`);

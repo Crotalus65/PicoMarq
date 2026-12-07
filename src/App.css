@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fonts/ibm-plex-mono/fonts.css";
 @plugin "@tailwindcss/typography";
 
 /* Use class-based dark mode instead of media query */
@@ -6,7 +7,7 @@
 
 /* Only the formatting toolbar's icons (Find included) enlarge; menus, settings, and editor text keep their sizes. */
 [data-formatting-toolbar][data-icon-size="2"] {
-  height: 52px;
+  min-height: 52px;
 }
 [data-formatting-toolbar][data-icon-size="2"] > button {
   width: 48px;
@@ -16,7 +17,7 @@
   transform: scale(2);
 }
 [data-formatting-toolbar][data-icon-size="1.5"] {
-  height: 42px;
+  min-height: 42px;
 }
 [data-formatting-toolbar][data-icon-size="1.5"] > button {
   width: 38px;
@@ -62,7 +63,7 @@
   --editor-h3-size: 20px;
   --editor-h4-size: 18px;
   --editor-h5-size: 16px;
-  --editor-h6-size: 16px;
+  --editor-h6-size: 14px;
 
   /* Syntax highlighting colors - Light (GitHub) */
   --color-syntax-keyword: #d73a49;
@@ -429,6 +430,14 @@ html.dark {
   margin-bottom: 0.25em;
 }
 
+/* Heading 6 is told from Heading 5 (through 1.6.1 they looked the same): a
+   size smaller, in spaced capitals. */
+.prose h6 {
+  font-size: var(--editor-h6-size);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
 /* Bold text uses the same weight as headings */
 .prose strong,
 .prose b {
@@ -440,6 +449,46 @@ html.dark {
 .prose em,
 .prose i {
   color: var(--color-italic);
+}
+
+/* An HTML comment in the file (<!-- … -->): a note the writer left for
+   themselves, which no other Markdown program shows. Here it is a gray
+   marker in the line; its words are changed in Markdown Source. */
+.prose .html-comment {
+  color: var(--color-text-muted);
+  background-color: var(--color-bg-muted);
+  border-radius: 0.25rem;
+  padding: 0.05em 0.35em;
+  font-size: 0.875em;
+  font-style: italic;
+  white-space: pre-wrap;
+  cursor: default;
+}
+.prose .html-comment::before {
+  content: "<!-- ";
+  opacity: 0.6;
+  font-style: normal;
+}
+.prose .html-comment::after {
+  content: " -->";
+  opacity: 0.6;
+  font-style: normal;
+}
+.prose .html-comment.ProseMirror-selectednode {
+  outline: 2px solid var(--color-selection);
+}
+
+/* <mark>, <sup> and <sub> in the file are shown, and saved as the same HTML. */
+.prose mark {
+  background-color: rgba(250, 204, 21, 0.45);
+  color: inherit;
+  border-radius: 0.125rem;
+  padding: 0 0.1em;
+}
+.prose sup,
+.prose sub {
+  font-size: 0.75em;
+  line-height: 0;
 }
 
 /* Code blocks and inline code */
@@ -1116,8 +1165,31 @@ table.not-prose th {
 @page {
   margin: 0.75in;
 }
+/* The page number at the foot of each page is added by ThemeContext when
+   Settings > Layout > Page numbers on printouts is on. */
 
 @media print {
+  /* The size of type set in Settings, whatever the zoom on screen. (Through
+     1.6.1 a document zoomed to 150% printed half again as large.) The sizes
+     are set on the page's root element as it is zoomed; these replace them
+     for the printout. */
+  :root {
+    color-scheme: light !important;
+    --editor-base-font-size: var(--print-editor-font-size, 15px) !important;
+    --editor-h1-size: calc(var(--print-editor-font-size, 15px) * 2) !important;
+    --editor-h2-size: calc(var(--print-editor-font-size, 15px) * 1.5) !important;
+    --editor-h3-size: calc(var(--print-editor-font-size, 15px) * 1.25) !important;
+    --editor-h4-size: calc(var(--print-editor-font-size, 15px) * 1.125) !important;
+    --editor-h5-size: var(--print-editor-font-size, 15px) !important;
+    --editor-h6-size: calc(var(--print-editor-font-size, 15px) * 0.875) !important;
+  }
+
+  /* Paper is white to its edges. (In Dark mode the page behind the text
+     printed black around it.) */
+  html {
+    background: white !important;
+  }
+
   /* Disable all transitions to prevent color flashing after print */
   *,
   *::before,
@@ -1169,6 +1241,8 @@ table.not-prose th {
   /* Hide all UI elements - only show editor content */
   [data-document-id][aria-hidden="true"],
   .search-toolbar-container,
+  [data-outline],
+  dialog,
   [data-editor-header],
   button,
   .dropdown,
@@ -1238,12 +1312,36 @@ table.not-prose th {
     break-after: avoid;
   }
 
+  /* A paragraph or a quotation that does not fit on the page goes on to the
+     next one, leaving at least two lines on each. (Through 1.6.1 it was
+     moved to the next page whole, which left white space at the foot of
+     pages and could not hold a paragraph longer than a page.) */
   p,
   blockquote,
+  li {
+    page-break-inside: auto;
+    break-inside: auto;
+    orphans: 2;
+    widows: 2;
+  }
+
   pre,
-  table {
+  table,
+  img {
     page-break-inside: avoid;
     break-inside: avoid;
+  }
+
+  /* Comments are notes to the writer and stay off the paper. */
+  .prose .html-comment {
+    display: none !important;
+  }
+
+  /* Highlighted text keeps its highlight. */
+  .prose mark {
+    background: #fff2a8 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   /* Preserve code block background for printing */
@@ -1351,3 +1449,39 @@ table.not-prose th {
     pointer-events: auto;
   }
 }
+
+/* Plain-text documents are edited literally and printed without Markdown rendering. */
+.plain-text-print { display:none; }
+@media print {
+  textarea[aria-label="Plain text"] { display:none !important; }
+  .plain-text-print { display:block; white-space:pre-wrap; overflow-wrap:anywhere; font: 11pt/1.45 monospace; color:black; background:white; margin:0; }
+  [data-editor-scroll] > [hidden] { display:none !important; }
+}
+[data-formatting-toolbar][data-icon-size="2"] > span { width:48px;height:48px; }
+[data-formatting-toolbar][data-icon-size="2"] > span > svg { transform:scale(2); }
+[data-formatting-toolbar][data-icon-size="1.5"] > span { width:38px;height:38px; }
+[data-formatting-toolbar][data-icon-size="1.5"] > span > svg { transform:scale(1.5); }
+
+/* Help: the User Guide, Keyboard Shortcuts, What's New and License Notices. */
+.help-content { color: var(--color-text); line-height: 1.55; font-size: 13.5px; max-width: 46rem; margin: 0 auto; }
+.help-content h1 { font-size: 1.55em; font-weight: 600; margin: 0.2em 0 0.6em; }
+.help-content h2 { font-size: 1.25em; font-weight: 600; margin: 1.6em 0 0.5em; padding-bottom: 0.2em; border-bottom: 1px solid var(--color-border); }
+.help-content h3 { font-size: 1.08em; font-weight: 600; margin: 1.3em 0 0.4em; }
+.help-content p { margin: 0.6em 0; }
+.help-content ul, .help-content ol { margin: 0.6em 0; padding-left: 1.5em; }
+.help-content ul { list-style: disc; }
+.help-content ol { list-style: decimal; }
+.help-content li { margin: 0.25em 0; }
+.help-content strong { font-weight: 600; }
+.help-content code { font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace; font-size: 0.92em; background: var(--color-bg-muted); border-radius: 3px; padding: 0.05em 0.3em; }
+.help-content table { border-collapse: collapse; width: 100%; margin: 0.8em 0; font-size: 0.96em; }
+.help-content th, .help-content td { border: 1px solid var(--color-border); padding: 0.35em 0.6em; text-align: left; vertical-align: top; }
+.help-content th { background: var(--color-bg-muted); font-weight: 600; }
+.help-content th:empty { display: none; }
+.help-content td:first-child { white-space: nowrap; }
+.help-content table:has(th:nth-child(3)) td:nth-child(2) { white-space: nowrap; }
+.help-content blockquote { margin: 0.8em 0; padding-left: 0.9em; border-left: 3px solid var(--color-border); color: var(--color-text-muted); }
+.help-content a { color: inherit; text-decoration: none; cursor: text; }
+.help-content .help-license { white-space: pre-wrap; overflow-wrap: anywhere; font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace; font-size: 11.5px; line-height: 1.45; background: var(--color-bg-muted); border-radius: 4px; padding: 0.8em 1em; margin: 0.6em 0 1.2em; }
+/* In a text window: what applies to Markdown documents only. */
+.help-plain-text .markdown-only { opacity: 0.45; }

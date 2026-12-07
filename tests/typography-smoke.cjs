@@ -50,17 +50,22 @@ async function main() {
   page.on('pageerror', error => errors.push(String(error)));
   await page.waitForSelector('[data-document-id][aria-hidden="false"] .tiptap', { timeout: 15000 });
 
-  // Settings layout: toggle under Typography, interface controls under their own heading.
+  // Settings layout (1.7.0): five groups. Smart Typography is under Writing
+  // (it was under Typography), and the page and zoom controls under Layout
+  // (which was called User Interface).
   await dispatch('settings');
-  await page.getByRole('heading', { name: 'User Interface' }).waitFor();
+  await page.getByRole('heading', { name: 'Layout' }).waitFor();
+  assert.deepEqual(await page.locator('h2').allTextContents(), ['Appearance', 'Typography', 'Layout', 'Writing', 'Startup']);
   const sectionOf = async label => page.getByLabel(label, { exact: true }).evaluate(el => el.closest('section').querySelector('h2').textContent);
-  assert.equal(await sectionOf('Page Width'), 'User Interface');
-  assert.equal(await sectionOf('Icon Size'), 'User Interface');
-  assert.equal(await page.getByText('Text Zoom', { exact: true }).evaluate(el => el.closest('section').querySelector('h2').textContent), 'User Interface');
-  assert.equal(await page.getByRole('switch', { name: 'Smart Typography' }).evaluate(el => el.closest('section').querySelector('h2').textContent), 'Typography');
+  assert.equal(await sectionOf('Page Width'), 'Layout');
+  assert.equal(await sectionOf('Icon Size'), 'Layout');
+  assert.equal(await page.getByText('Text Zoom', { exact: true }).evaluate(el => el.closest('section').querySelector('h2').textContent), 'Layout');
+  assert.equal(await page.getByRole('switch', { name: 'Page numbers on printouts' }).evaluate(el => el.closest('section').querySelector('h2').textContent), 'Layout');
+  assert.equal(await page.getByRole('switch', { name: 'Smart Typography' }).evaluate(el => el.closest('section').querySelector('h2').textContent), 'Writing');
+  assert.equal(await sectionOf('When adding a picture'), 'Writing');
   assert.equal(await page.getByRole('switch', { name: 'Smart Typography' }).getAttribute('aria-checked'), 'true', 'Smart typography should start on');
   await page.getByRole('button', { name: 'Back to document', exact: true }).click();
-  console.log('PASS: settings layout (Typography toggle, User Interface section)');
+  console.log('PASS: settings layout (Appearance, Typography, Layout, Writing with the Smart Typography switch, Startup)');
 
   // Heading 4 (since 1.2.6): bold like the other headings, not italic, sized
   // between Heading 3 and body text.

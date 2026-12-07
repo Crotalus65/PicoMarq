@@ -1,0 +1,26 @@
+{
+  "format": "PicoMarQ-toolbar",
+  "version": 1,
+  "items": [
+    "bold",
+    "italic",
+    "strike",
+    "separator",
+    "heading-1",
+    "heading-2",
+    "heading-3",
+    "bullet",
+    "numbered",
+    "separator",
+    "inline-code",
+    "code-block",
+    "math",
+    "mermaid",
+    "link",
+    "image",
+    "table",
+    "space",
+    "source",
+    "find"
+  ]
+}

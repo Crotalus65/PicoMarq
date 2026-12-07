@@ -23,8 +23,18 @@ async function setWindowsIcon(inputPath, outputPath, iconPath, branding) {
   const groups = Resource.IconGroupEntry.fromEntries(resources.entries);
   assert(groups.length > 0, 'The executable must have an existing icon group.');
   const originalOtherResources = otherResourceData(resources.entries);
+  const expectedIcons = new Map(groups.map(group => [group.id, icon]));
   for (const group of groups) {
     Resource.IconGroupEntry.replaceIconsForResource(resources.entries, group.id, group.lang, icon.icons.map(item => item.data));
+  }
+  for (const { id, file } of branding.documentIcons || []) {
+    assert(!expectedIcons.has(id) && groups.every(group => typeof group.id !== 'number' || group.id < id),
+      'Document icons must follow the existing application icon.');
+    const documentIcon = Data.IconFile.from(await fs.readFile(file));
+    expectedIcons.set(id, documentIcon);
+    for (const lang of new Set(groups.map(group => group.lang))) {
+      Resource.IconGroupEntry.replaceIconsForResource(resources.entries, id, lang, documentIcon.icons.map(item => item.data));
+    }
   }
   const versions = Resource.VersionInfo.fromEntries(resources.entries);
   assert(versions.length > 0, 'The executable must have version information.');
@@ -33,7 +43,7 @@ async function setWindowsIcon(inputPath, outputPath, iconPath, branding) {
       version.setFileVersion(branding.version, language.lang);
       version.setProductVersion(branding.version, language.lang);
       version.setStringValues(language, {
-        FileDescription: branding.productName,
+        FileDescription: branding.chooserName || branding.productName,
         ProductName: branding.productName,
         InternalName: branding.productName,
         OriginalFilename: `${branding.productName}.exe`,
@@ -111,21 +121,27 @@ async function setWindowsIcon(inputPath, outputPath, iconPath, branding) {
   for (const version of Resource.VersionInfo.fromEntries(verifiedResources.entries)) {
     for (const language of version.getAllLanguagesForStringValues()) {
       const values = version.getStringValues(language);
-      assert.equal(values.FileDescription, branding.productName);
+      assert.equal(values.FileDescription, branding.chooserName || branding.productName);
       assert.equal(values.ProductName, branding.productName);
       assert.equal(values.OriginalFilename, `${branding.productName}.exe`);
       assert.equal(values.ProductVersion, branding.version);
     }
   }
-  for (const group of Resource.IconGroupEntry.fromEntries(verifiedResources.entries)) {
-    const actualIcons = group.getIconItemsFromEntries(verifiedResources.entries);
-    assert.equal(actualIcons.length, icon.icons.length);
-    actualIcons.forEach((actual, index) => {
-      // Icon group dimensions encode 256 as zero.
-      assert.equal(actual.width || 256, icon.icons[index].data.width || 256);
-      assert.equal(actual.height || 256, icon.icons[index].data.height || 256);
-      const expected = icon.icons[index].data;
-      assert.equal(digest(actual.isRaw() ? actual.bin : actual.generate()), digest(expected.isRaw() ? expected.bin : expected.generate()), 'Embedded icon pixels do not match the app icon.');
+  const verifiedGroups = Resource.IconGroupEntry.fromEntries(verifiedResources.entries);
+  assert.deepEqual(new Set(verifiedGroups.map(group => group.id)), new Set(expectedIcons.keys()));
+  for (const group of verifiedGroups) {
+    const expectedGroup = expectedIcons.get(group.id);
+    assert.equal(group.icons.length, expectedGroup.icons.length);
+    group.icons.forEach((frame, index) => {
+      const expected = expectedGroup.icons[index];
+      assert.equal(frame.width || 256, expected.width || 256);
+      assert.equal(frame.height || 256, expected.height || 256);
+      assert.equal(frame.bitCount, expected.bitCount);
+      const image = verifiedResources.entries.find(e => e.type === 3 && e.id === frame.iconID && e.lang === group.lang);
+      assert(image, 'Missing image in an embedded icon group.');
+      assert.equal(image.bin.byteLength, frame.dataSize);
+      assert.equal(digest(image.bin), digest(expected.data.isRaw() ? expected.data.bin : expected.data.generate()),
+        'Embedded icon bytes do not match the source artwork.');
     });
   }
   await fs.writeFile(outputPath, output);

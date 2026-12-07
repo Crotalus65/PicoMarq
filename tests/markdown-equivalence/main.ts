@@ -18,6 +18,8 @@ import { ScratchBlockMath } from "@app/components/editor/MathExtensions";
 import { FastOrderedList, FastTaskList, listSourcePrefix, isOrderedListItem, isTaskListItem } from "@app/components/editor/markdown-tokenizers";
 import { MarkdownEscape } from "@app/components/editor/MarkdownEscape";
 import { Underline } from "@app/components/editor/Underline";
+import { MarkdownPassThrough } from "@app/components/editor/MarkdownPassThrough";
+import { parseMarkdown, plainTextToMarkdown } from "@app/lib/markdown-parse";
 import { serializeDocumentMarkdown, escapedJSON } from "@app/components/editor/markdown-serialize";
 import { IncrementalLowlightPlugin } from "@app/components/editor/lowlight-plugin";
 import { countWords, countDocumentWords, countSelectedWords } from "@app/lib/word-count";
@@ -45,6 +47,8 @@ function extensions(kind: "original" | "fast") {
     Markdown.configure({}),
     MarkdownEscape,
     Underline,
+    // Footnotes, comments and the sup, sub and mark tags, carried through (1.7.0).
+    ...MarkdownPassThrough,
     Wikilink,
     ScratchBlockMath.configure({ katexOptions: { throwOnError: false, displayMode: true } }),
     Extension.create({ name: "noop" }),
@@ -188,6 +192,17 @@ const api = {
     }
     return { problems, staleOriginal, steps: cacheHits, docSize: editors.fast.state.doc.content.size };
   },
+  // What the program itself does when it opens a file and when it saves it:
+  // the parse joins the lines of a paragraph, and the last empty lines are
+  // not written. Returns the Markdown of a first and of a second save.
+  openAndSave(md: string) {
+    const write = () => serializeDocumentMarkdown(manager("fast"), editors.fast.state.doc).replace(/&nbsp;|&#160;/g, " ").replace(/(?:\n[ \t]*)+$/, "");
+    editors.fast.commands.setContent(parseMarkdown(manager("fast"), md));
+    const written = write();
+    editors.fast.commands.setContent(parseMarkdown(manager("fast"), written));
+    return { written, rewritten: write() };
+  },
+  plainTextToMarkdown,
   listPrefix(src: string, kind: "ordered" | "task") { return listSourcePrefix(src, kind === "ordered" ? isOrderedListItem : isTaskListItem, kind === "task"); },
   // Round trip through the fast editor: parse -> serialize -> parse -> serialize.
   // `lossless` means the Markdown PicoMarQ writes reads back as the same document;

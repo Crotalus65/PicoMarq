@@ -64,11 +64,10 @@ async function menuItem(menu, label) {
 }
 async function zoomKeys(control, native = false) {
   await control.focus();
-  // Source view hides the formatting bar with a short transition.
-  if (await control.evaluate(el => el.tagName === 'TEXTAREA')) await until(async () => await page.locator('[data-document-id][aria-hidden="false"] [data-format-bar]').evaluate(el => el.getBoundingClientRect().height === 0), 'Source toolbar did not finish hiding');
+  // The toolbar stays in Markdown Source (1.7.0), so there is no transition to wait for.
   const baseFontSize = await control.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
   const controls = () => page.evaluate(() => {
-    const selectors = ['[data-editor-header]', '[data-format-bar]', 'footer', 'nav[aria-label="Application menus"] button', '[data-format-bar] button', '[aria-label="Find in document"]'];
+    const selectors = ['[data-editor-header]', '[data-format-bar]', 'footer', 'nav[aria-label="Application menus"] button', '[data-format-bar] button', '[aria-label="Find (Ctrl+F)"]'];
     return selectors.flatMap(selector => [...document.querySelectorAll(selector === 'footer' ? selector : '[data-document-id][aria-hidden="false"] ' + selector)].map(el => {
       const rect = el.getBoundingClientRect();
       const css = getComputedStyle(el);
@@ -108,7 +107,7 @@ async function launch() {
   electron = await _electron.launch({ executablePath: require('electron'), args: process.platform === 'linux' ? ['--no-sandbox', '--disable-gpu', root] : [root], env: { ...process.env, SCRATCH_TEST_MODE: '1', SCRATCH_TEST_DATA: path.join(work, 'data') }, timeout: 20000 });
   page = await electron.firstWindow();
   page.on('pageerror', error => errors.push(String(error)));
-  await page.waitForSelector('[data-document-id][aria-hidden="false"] .tiptap, [data-document-id][aria-hidden="false"] textarea[aria-label="Markdown source"]', { timeout: 15000 });
+  await page.waitForSelector('[data-document-id][aria-hidden="false"] .tiptap, [data-document-id][aria-hidden="false"] textarea[aria-label="Markdown source"], [data-document-id][aria-hidden="false"] textarea[aria-label="Plain text"]', { timeout: 15000 });
   await electron.evaluate(({ BrowserWindow, Menu, dialog }) => {
     global.testPrompts = [];
     global.testResponses = [];
@@ -140,15 +139,15 @@ async function main() {
   }
   await launch();
   const labels = await electron.evaluate(({ Menu }) => Menu.getApplicationMenu().items.map(item => item.label));
-  assert.deepEqual(labels, ['&File', '&Edit', '&View', '&Help']);
+  assert.deepEqual(labels, ['&File', '&Edit', '&View', '&Insert', 'F&ormat', '&Help']);
   assert.equal(await electron.evaluate(({ app }) => app.getName()), 'PicoMarQ');
   assert((await page.title()).endsWith('PicoMarQ'));
   assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--editor-max-width')), '100%');
-  assert.deepEqual(await electron.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById('view').submenu.items.filter(item => item.type !== 'separator' && item.enabled && !item.id?.startsWith('document-')).map(item => item.label.replaceAll('&', ''))), ['Markdown Source', 'Zoom In', 'Zoom Out', 'Actual Size']);
+  assert.deepEqual(await electron.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById('view').submenu.items.filter(item => item.type !== 'separator' && item.enabled && !item.id?.startsWith('document-')).map(item => item.label.replaceAll('&', ''))), ['Customize Toolbar…', 'Markdown Source', 'Outline', 'Zoom In', 'Zoom Out', 'Actual Size']);
   assert.deepEqual(await recentPaths(), []);
   assert.deepEqual(await electron.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById('open-recent').submenu.items.map(item => ({ label: item.label, enabled: item.enabled }))), [{ label: 'No recent files', enabled: false }]);
   assert.equal(await electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMenuBarVisible()), false);
-  assert.deepEqual(await page.getByRole('navigation', { name: 'Application menus' }).getByRole('button').allTextContents(), ['File', 'Edit', 'View', 'Help']);
+  assert.deepEqual(await page.getByRole('navigation', { name: 'Application menus' }).getByRole('button').allTextContents(), ['File', 'Edit', 'View', 'Insert', 'Format', 'Help']);
   assert.equal(await page.locator('[data-sidebar]').count(), 0);
   const layout = await page.evaluate(() => {
     const header = document.querySelector('[data-editor-header]').getBoundingClientRect();
@@ -156,20 +155,20 @@ async function main() {
     // The last menu must end before the unsaved-changes dot.
     const view = [...document.querySelectorAll('nav button')].find(button => button.textContent === 'Help').getBoundingClientRect();
     const status = document.querySelector('[data-editor-header] [role="status"]').getBoundingClientRect();
-    // The Find magnifier is the last button of the formatting toolbar, at its right end; the menu row has none in the formatted view.
-    const find = document.querySelector('[data-formatting-toolbar] [aria-label="Find in document"]').getBoundingClientRect();
+    // The last toolbar item is Find, immediately after a separator.
+    const find = document.querySelector('[data-formatting-toolbar] [aria-label="Find (Ctrl+F)"]').getBoundingClientRect();
     const iconRow = document.querySelector('[data-formatting-toolbar]').getBoundingClientRect();
     const lastFormatting = [...document.querySelectorAll('[data-formatting-toolbar] > button')].slice(-2)[0].getBoundingClientRect();
-    return { gap: toolbar.top - header.bottom, headerHeight: header.height, viewRight: view.right, statusLeft: status.left, headerFinds: document.querySelectorAll('[data-editor-header] [aria-label="Find in document"]').length, findRightGap: iconRow.right - find.right, findAfterIcons: find.left - lastFormatting.right, centerDifference: (iconRow.top + iconRow.bottom - find.top - find.bottom) / 2 };
+    return { gap: toolbar.top - header.bottom, headerHeight: header.height, viewRight: view.right, statusLeft: status.left, headerFinds: document.querySelectorAll('[data-editor-header] [aria-label="Find (Ctrl+F)"]').length, findLast: document.querySelector('[data-formatting-toolbar]').lastElementChild?.getAttribute('aria-label') === 'Find (Ctrl+F)', findAfterIcons: find.left - lastFormatting.right, centerDifference: (iconRow.top + iconRow.bottom - find.top - find.bottom) / 2 };
   });
   assert(Math.abs(layout.gap) < 1);
   assert.equal(layout.headerHeight, 32);
   assert(layout.viewRight <= layout.statusLeft);
   assert.equal(layout.headerFinds, 0);
-  assert(layout.findRightGap >= 8 && layout.findRightGap <= 16, `Find magnifier is not at the right end of the toolbar (${layout.findRightGap}px)`);
-  assert(layout.findAfterIcons > 40, 'Find magnifier is not separated from the formatting icons');
+  assert(layout.findLast);
+  assert(layout.findAfterIcons > 8 && layout.findAfterIcons < 40, 'Find follows a separator of fixed width');
   assert(Math.abs(layout.centerDifference) < 1);
-  assert.equal((await page.locator('[data-document-id][aria-hidden="false"] [data-editor-header]').innerText()).replace(/\s/g, ''), 'FileEditViewHelp');
+  assert.equal((await page.locator('[data-document-id][aria-hidden="false"] [data-editor-header]').innerText()).replace(/\s/g, ''), 'FileEditViewInsertFormatHelp');
   for (const name of [/Inline Code/, /Code Block/, /Block Math/, /Wikilink/i, /View Markdown Source/, /View Formatted/, /Export/, /Heading 4/]) assert.equal(await page.getByRole('button', { name }).count(), 0);
   const editor = page.locator('[data-document-id][aria-hidden="false"] .tiptap');
   await assertWordCount(0);
@@ -233,7 +232,7 @@ async function main() {
   const helpCount = await electron.evaluate(() => global.testContextMenus.length);
   await page.keyboard.press('Alt+h');
   await until(async () => await electron.evaluate(() => global.testContextMenus.length) > helpCount, 'Alt+H did not open Help');
-  assert.deepEqual(await electron.evaluate(() => global.testContextMenus.at(-1).menu.items.map(item => item.label)), ['&About PicoMarQ']);
+  assert.deepEqual(await electron.evaluate(() => global.testContextMenus.at(-1).menu.items.filter(item => item.type !== 'separator').map(item => item.label)), ['&User Guide', '&Keyboard Shortcuts', 'What’s &New', '&License Notices', '&About PicoMarQ']);
   await electron.evaluate(() => global.testContextMenus.at(-1).options.callback());
   await until(async () => await page.getByRole('button', { name: 'Help', exact: true }).getAttribute('aria-expanded') === 'false', 'Help menu did not close');
   await electron.evaluate(({ shell }) => { global.testOpened = []; shell.openExternal = async url => { global.testOpened.push(url); }; });
@@ -284,7 +283,7 @@ async function main() {
   assert(narrowSource.scrollWidth <= narrowSource.width + 1, 'Long source syntax did not wrap');
   assert.equal(narrowSource.value, wrappedSource);
   await dispatch('find');
-  const wrappedFind = page.getByPlaceholder('Find in note...');
+  const wrappedFind = page.getByPlaceholder('Find…');
   await wrappedFind.fill('wrap-target');
   await until(async () => await source.evaluate(el => el.scrollTop > 2000 && el.value.slice(el.selectionStart, el.selectionEnd) === 'wrap-target'), 'Find did not reach a target in one long wrapped line');
   const foundScroll = await source.evaluate(el => el.scrollTop);
@@ -440,7 +439,7 @@ async function main() {
     page = match.page;
     const win = await electron.browserWindow(page);
     await win.evaluate(window => { window.show(); window.focus(); });
-    await page.waitForSelector('[data-document-id][aria-hidden="false"] .tiptap, [data-document-id][aria-hidden="false"] textarea[aria-label="Markdown source"]');
+    await page.waitForSelector('[data-document-id][aria-hidden="false"] .tiptap, [data-document-id][aria-hidden="false"] textarea[aria-label="Markdown source"], [data-document-id][aria-hidden="false"] textarea[aria-label="Plain text"]');
     return page;
   };
   const windowCount = () => electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
@@ -587,6 +586,7 @@ async function main() {
   await nativeClose();
   await until(async () => await windowCount() === 4, 'Saved window did not close independently');
   await selectWindow(epsilonFile);
+  assert.equal(await page.getByRole('textbox', { name: 'Plain text' }).inputValue(), 'Epsilon text');
   await nativeClose();
   await until(async () => await windowCount() === 3, 'Second saved window did not close');
   await selectWindow(copyFile);

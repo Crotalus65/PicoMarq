@@ -9,6 +9,17 @@ const found = (query: string, text: string) => {
   return pattern ? findInText(text, pattern).matches.map(match => text.slice(match.from, match.to)) : [];
 };
 
+test('plain text matches the exact punctuation in either direction and still ignores letter case', () => {
+  const sample = `A--B a—b ... … "x" “x” 'y' ‘y’ [a.b] [axb]`;
+  for (const [query, expected] of [
+    ['a--b', 'A--B'], ['A—B', 'a—b'], ['...', '...'], ['…', '…'],
+    ['"x"', '"x"'], ['“x”', '“x”'], ["'y'", "'y'"], ['‘y’', '‘y’'], ['[a.b]', '[a.b]'],
+  ]) {
+    const pattern = findPattern(query, 'literal')!;
+    assert.deepEqual(findInText(sample, pattern).matches.map(m => sample.slice(m.from, m.to)), [expected]);
+  }
+});
+
 test('capital and small letters count as the same, and the text is looked for as it is', () => {
   assert.deepEqual(found('qarth', 'Qarth, QARTH and qarth.'), ['Qarth', 'QARTH', 'qarth']);
   assert.deepEqual(found('a.b', 'a.b axb'), ['a.b']);
@@ -104,4 +115,36 @@ test('in a document too, a limit cuts the list and not the count', () => {
   assert.equal(result.matches.length, 500);
   assert.equal(result.total, 900);
   assert(result.matches.every((match, index) => index === 0 || match.from >= result.matches[index - 1].to));
+});
+
+test('two hyphens also find the en dash they become between numbers', () => {
+  assert.deepEqual(found('12--15', 'pages 12–15, 12—15 and 12--15'), ['12–15', '12—15', '12--15']);
+  assert.deepEqual(found('12–15', 'pages 12–15, 12—15 and 12--15'), ['12–15']);
+});
+
+test('Match case and Whole word', () => {
+  const list = (query: string, text: string, options: { matchCase?: boolean; wholeWord?: boolean }, punctuation: 'typographic' | 'literal' = 'typographic') => {
+    const pattern = findPattern(query, punctuation, options)!;
+    return findInText(text, pattern).matches.map(match => text.slice(match.from, match.to));
+  };
+  const text = 'The cat sat. Cats scatter; a CAT, the cat’s concatenation, cat_1 and café/cafés.';
+  assert.deepEqual(list('cat', text, {}).length, 7);
+  assert.deepEqual(list('cat', text, { matchCase: true }).length, 5);
+  assert.deepEqual(list('Cat', text, { matchCase: true }), ['Cat']);
+  assert.deepEqual(list('cat', text, { wholeWord: true }), ['cat', 'CAT', 'cat']);
+  assert.deepEqual(list('cat', text, { wholeWord: true, matchCase: true }), ['cat', 'cat']);
+  // Accented letters and digits belong to the word.
+  assert.deepEqual(list('caf', text, { wholeWord: true }), []);
+  assert.deepEqual(list('café', text, { wholeWord: true }), ['café']);
+  assert.deepEqual(list('1', 'cat_1 and 1 and 11', { wholeWord: true }), ['1']);
+  // What the keyboard gives still finds what Smart Typography made of it.
+  assert.deepEqual(list("cat's", text, { wholeWord: true }), ['cat’s']);
+  // An end of the query that is not part of a word asks for no boundary.
+  assert.deepEqual(list('(x)', 'f(x) and (x)y', { wholeWord: true }), ['(x)', '(x)']);
+  assert.deepEqual(list('x)', 'f(x) and (ax)', { wholeWord: true }), ['x)']);
+  // Text files look for the query as it is.
+  assert.deepEqual(list('a.b', 'a.b A.B axb', { matchCase: true }, 'literal'), ['a.b']);
+  assert.deepEqual(list('is', 'This is his', { wholeWord: true }, 'literal'), ['is']);
+  // A search for a space is a search.
+  assert.equal(list(' ', 'one two  three', {}).length, 3);
 });

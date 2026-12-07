@@ -3,6 +3,7 @@
 Does not invoke native Windows file dialogs; those are exercised manually.
 """
 from pathlib import Path
+import os
 import re
 from playwright.sync_api import sync_playwright
 
@@ -13,7 +14,7 @@ JS = (ROOT / 'dist/assets' / re.search(r'src="\./assets/([^"\s]+\.js)"', HTML).g
 THEMES = (ROOT / 'dist/theme-presets-ui.js').read_text()
 MD = '#### Heading four\n\n*Italic* and **bold**.\n'
 with sync_playwright() as p:
-    browser = p.chromium.launch(headless=True, executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+    browser = p.chromium.launch(headless=True, executable_path=os.environ.get('CHROMIUM_EXECUTABLE', '/usr/bin/chromium'), args=['--no-sandbox'])
     page = browser.new_page(viewport={'width': 1200, 'height': 1100})
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -39,13 +40,16 @@ with sync_playwright() as p:
     assert style['fontStyle'] == 'normal', style
     assert style['fontSize'] == '16.875px', style
     page.add_script_tag(content=THEMES)
-    page.locator('button[title^="Settings"]').click()
+    # 1.7.0: the percentage in the status bar is a zoom list now, so Settings opens from the keyboard.
+    page.keyboard.press('Control+,')
     page.locator('#picomarq-saved-themes').wait_for(timeout=10000)
     labels = page.locator('#picomarq-saved-themes button').all_text_contents()
     assert labels == ['Save Theme…', 'Load Theme…', 'Restore Default Theme…'], labels
-    # Check placement: after User Interface but before Startup.
+    # Check placement: Settings has five groups, and Saved Themes sits inside Appearance.
     order = page.locator('section h2').all_text_contents()
-    assert order.index('User Interface') < order.index('Saved Themes') < order.index('Startup'), order
+    assert order == ['Appearance', 'Typography', 'Layout', 'Writing', 'Startup'], order
+    assert page.locator('#picomarq-saved-themes').evaluate('(el) => el.parentElement.closest("section").querySelector("h2").textContent') == 'Appearance'
+    assert page.locator('#picomarq-saved-themes h3').inner_text() == 'Saved Themes'
     page.evaluate('''() => {window.desktop = {invoke: async (action, args) => {
       (window.themeCalls ||= []).push(action);
       if (action === 'restore_default_theme') { window.restoreArgs = args; return {restored: true}; }
@@ -57,7 +61,7 @@ with sync_playwright() as p:
     assert 'Saved theme: Academic.json' in page.locator('[data-theme-status]').inner_text()
     page.get_by_role('button', name='Load Theme…').click()
     assert 'Loaded theme: Imported.json' in page.locator('[data-theme-status]').inner_text()
-    assert 'using Sans' in page.locator('[data-theme-status]').inner_text()
+    assert 'Using the default for that document type' in page.locator('[data-theme-status]').inner_text()
     page.get_by_role('button', name='Restore Default Theme…').click()
     assert page.locator('[data-theme-status]').inner_text() == 'Restored the default theme.'
     assert page.evaluate('window.restoreArgs') == {'mode': 'light'}
@@ -70,7 +74,7 @@ with sync_playwright() as p:
     assert page.evaluate('JSON.parse(localStorage.getItem("scratch-session")).documents[0].content') == MD
     page.evaluate("delete window.desktop")
     # 1.2.4's immediate valid-six-digit input still works.
-    page.get_by_text('Customize colors', exact=True).click()
+    page.get_by_text('Customize colors (Light)', exact=True).click()
     row = page.get_by_text('Italic', exact=True).locator('..')
     row.get_by_role('button', name='Pick color').click()
     row.locator('input[type=text]').fill('D50000')

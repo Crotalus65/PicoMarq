@@ -73,7 +73,8 @@ export const LinkEditor = ({
             type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Link text..."
+            placeholder="Link text…"
+            aria-label="Link text"
             className="w-70 h-9"
             onKeyDown={handleKeyDown}
             tabIndex={0}
@@ -81,10 +82,12 @@ export const LinkEditor = ({
         )}
         <Input
           ref={urlInputRef}
-          type="url"
+          type="text"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="Enter URL..."
+          placeholder="Web address, e-mail or file…"
+          aria-label="Link address"
+          spellCheck={false}
           className={needsText ? "w-70 h-9" : "w-55 h-9"}
           onKeyDown={handleKeyDown}
           tabIndex={0}
@@ -98,7 +101,7 @@ export const LinkEditor = ({
         <IconButton
           type="button"
           onClick={handleSubmit}
-          title="Apply"
+          title="Apply (Enter)"
           size="xs"
           variant="ghost"
         >
@@ -108,7 +111,7 @@ export const LinkEditor = ({
           <IconButton
             type="button"
             onClick={onRemove}
-            title="Remove link"
+            title="Remove Link"
             size="xs"
             variant="ghost"
           >
@@ -118,7 +121,7 @@ export const LinkEditor = ({
         <IconButton
           type="button"
           onClick={onCancel}
-          title="Cancel"
+          title="Cancel (Esc)"
           size="xs"
           variant="ghost"
         >

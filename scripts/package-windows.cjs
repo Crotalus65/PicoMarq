@@ -9,6 +9,7 @@ const { createHash } = require('node:crypto');
 const { promisify } = require('node:util');
 const { execFile } = require('node:child_process');
 const { setWindowsIcon } = require('./windows-icon.cjs');
+const { buildFileAssociations } = require('./build-file-associations.cjs');
 const exec = promisify(execFile);
 const sha256 = async file => createHash('sha256').update(await fs.readFile(file)).digest('hex');
 async function main() {
@@ -31,19 +32,31 @@ async function main() {
   const release = path.resolve(`release/${name}`);
   await fs.rm(release, { recursive: true, force: true });
   await fs.mkdir(release, { recursive: true });
-  await exec('unzip', ['-q', zip, '-d', release]);
+  if(process.platform==='win32') await exec('tar.exe',['-xf',zip,'-C',release]);
+  else await exec('unzip', ['-q', zip, '-d', release]);
   const app = path.join(release, 'resources/app');
   await fs.mkdir(app, { recursive: true });
   for (const name of ['dist', 'desktop']) await fs.cp(name, path.join(app, name), { recursive: true });
-  for (const name of ['LICENSE', 'THIRD-PARTY-NOTICES.txt', 'app.ico']) await fs.copyFile(name, path.join(app, name));
+  for (const name of ['LICENSE', 'THIRD-PARTY-NOTICES.txt', 'app.ico', 'app-icon.png']) await fs.copyFile(name, path.join(app, name));
+  await buildFileAssociations(path.join(app, 'desktop', 'windows'));
   await fs.writeFile(path.join(app, 'package.json'), JSON.stringify({ name: project.name, productName: project.productName, version: project.version, main: 'desktop/main.cjs' }, null, 2) + '\n');
   await fs.rm(path.join(release, 'resources/default_app.asar'), { force: true });
   const electronExeSum = await sha256(path.join(release, 'electron.exe'));
-  await setWindowsIcon(path.join(release, 'electron.exe'), path.join(release, `${name}.exe`), path.resolve('app.ico'), { productName: project.productName, version: project.version });
+  await setWindowsIcon(path.join(release, 'electron.exe'), path.join(release, `${name}.exe`), path.resolve('app.ico'), {
+    productName: project.productName, chooserName: 'PicoMarq', version: project.version,
+    documentIcons: [
+      { id: 43001, file: path.resolve('desktop/icons/markdown-document.ico') },
+      { id: 43002, file: path.resolve('desktop/icons/text-document.ico') },
+    ],
+  });
   await fs.rm(path.join(release, 'electron.exe'));
   const exeSum = await sha256(path.join(release, `${name}.exe`));
+  await fs.cp('Toolbars',path.join(release,'Toolbars'),{recursive:true});
   await fs.copyFile('START-HERE.txt', path.join(release, 'START-HERE.txt'));
   await fs.copyFile('docs/KEYBOARD-SHORTCUTS.md', path.join(release, 'KEYBOARD-SHORTCUTS.md'));
+  // Since 1.7.0: the guide and the list of changes, to read without starting the program.
+  await fs.copyFile('docs/USER-GUIDE.md', path.join(release, 'USER-GUIDE.md'));
+  await fs.copyFile('CHANGES.md', path.join(release, 'CHANGES.md'));
   await fs.copyFile('LICENSE', path.join(release, 'APP-LICENSE.txt'));
   await fs.copyFile('THIRD-PARTY-NOTICES.txt', path.join(release, 'THIRD-PARTY-NOTICES.txt'));
   await fs.writeFile(path.join(release, 'RELEASE-VALIDATION.txt'), [
@@ -53,18 +66,14 @@ async function main() {
     `(${artifact}), whose checksum was compared`,
     'with the one the Electron project publishes. Every file of that',
     `package is here as it came, with two exceptions: electron.exe is`,
-    `${name}.exe, with the ${name} icon, name and version in place of`,
+    `${name}.exe, with the ${name} application and document icons, name and version in place of`,
     "Electron's (its code and data are unchanged), and Electron's sample",
     'application (resources\\default_app.asar) is left out. The program',
     'itself is in resources\\app.',
     '',
-    `The renderer is compiled from the ${project.version} source (npm ci, npm run`,
-    `build). Tested on Linux with the same Electron ${version}: unit tests,`,
-    'Chromium browser checks, and the desktop, typography, startup,',
-    'close, settings, spelling, word-count, Ignore All, dictionary,',
-    'Find, long-paragraph, Undo and pictures checks (see VALIDATION.md',
-    'in the source package). Not run on Windows here; this unsigned',
-    'build should be checked on Windows 10/11.',
+    `The renderer was compiled from the ${project.version} source (npm ci, npm run build).`,
+    'This script does not run the desktop smoke tests or certify a Windows launch.',
+    'See VALIDATION.md in the source archive and test the unsigned executable before replacing a working copy.',
     '',
     `Electron package SHA-256:        ${packageSum}`,
     `Electron's electron.exe SHA-256: ${electronExeSum}`,
@@ -73,7 +82,8 @@ async function main() {
   ].join('\n'));
   const archive = path.resolve(`release/${name}-Windows-x64-${project.version}.zip`);
   await fs.rm(archive, { force: true });
-  await exec('zip', ['-q', '-r', '-6', archive, path.basename(release)], { cwd: path.dirname(release), maxBuffer: 1024 * 1024 });
+  if(process.platform==='win32') await exec('tar.exe',['-a','-cf',archive,'-C',path.dirname(release),path.basename(release)],{maxBuffer:1024*1024});
+  else await exec('zip', ['-q', '-r', '-6', archive, path.basename(release)], { cwd: path.dirname(release), maxBuffer: 1024 * 1024 });
   console.log(JSON.stringify({ electron: version, electron_package_sha256: packageSum, electron_exe_sha256: electronExeSum, exe_sha256: exeSum }, null, 2));
   console.log(archive);
 }

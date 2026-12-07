@@ -99,12 +99,12 @@ test('no text selected gives null; text without words gives 0', () => {
   assert.equal(countSelectedWords(sample, [range(sample, comma, comma + 2)]), 0);
   const dots = at('...');
   assert.equal(countSelectedWords(sample, [range(sample, dots, dots + 3)]), 0);
-  // Part of a word is a word. "half-selected word" is three: the document
-  // count also takes the two halves of a hyphenated word as two words.
+  // Part of a word is a word. "half-selected word" is two: a hyphenated
+  // word is one word, here as in the document count (since 1.7.0).
   const word = at('wordbreak');
   assert.equal(countSelectedWords(sample, [range(sample, word + 2, word + 6)]), 1);
   assert.equal(sample.textBetween(word - 14, word + 4), 'half-selected word');
-  assert.equal(countSelectedWords(sample, [range(sample, word - 14, word + 4)]), 3);
+  assert.equal(countSelectedWords(sample, [range(sample, word - 14, word + 4)]), 2);
   assert.equal(countSelectedWords(sample, [range(sample, word - 2, word + 4)]), 2);
   // A selection that runs through bold text counts across the mark.
   const boldText = at('bold words');
@@ -184,4 +184,18 @@ test('status bar label', () => {
   assert.equal(wordCountLabel(12, 12), '12 of 12 words');
   assert.equal(wordCountLabel(1, 1), '1 of 1 word');
   assert.equal(wordCountLabel(1, 0), '0 of 1 word');
+});
+
+test('a hyphenated word is one word; a dash separates', () => {
+  assert.equal(countWords('a well-known mother-in-law'), 3);
+  assert.equal(countWords('pages 12-15'), 2);
+  assert.equal(countWords('non‑breaking and hy‐phen'), 3);
+  // Two hyphens, an en dash and an em dash are not hyphens.
+  assert.equal(countWords('wait--now'), 2);
+  assert.equal(countWords('12–15'), 2);
+  assert.equal(countWords('yes—no'), 2);
+  // A hyphen that hangs joins nothing.
+  assert.equal(countWords('pre- and post-war'), 3);
+  assert.equal(countWords('- item one'), 2);
+  assert.equal(countWords("don't re-enter"), 2);
 });

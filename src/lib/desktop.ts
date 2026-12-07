@@ -1,4 +1,5 @@
-export interface DesktopCommand { action: string; path?: string; id?: string; token?: string; word?: string }
+import type { Settings } from '../types/note';
+export interface DesktopCommand { action: string; path?: string; id?: string; token?: string; word?: string; src?: string; x?: number; y?: number; value?: number }
 export interface ViewState {
   sourceMode?: boolean;
   selection?: { anchor: number; head: number };
@@ -28,18 +29,27 @@ declare global {
       platform: string;
       invoke: <T = unknown>(action: string, args?: Record<string, unknown>) => Promise<T>;
       onCommand: (callback: (command: DesktopCommand) => void) => () => void;
-      onSettingsChanged: (callback: (settings: import('../types/note').Settings) => void) => () => void;
+      onSettingsChanged: (callback: (settings: Settings) => void) => () => void;
       contextMenu?: (extras: { items: Array<{ id?: string; text?: string; type?: 'separator' }> }) => void;
     };
   }
 }
+// Font controls send just the fields that changed. This also lets two windows
+// edit different fields of the same typography profile independently.
+export function mergeSettings(current: Settings, changes: Partial<Settings>) {
+  const next = { ...current, ...changes };
+  if (changes.editorFont) next.editorFont = { ...current.editorFont, ...changes.editorFont };
+  if (changes.plainTextFont) next.plainTextFont = { ...current.plainTextFont, ...changes.plainTextFont };
+  return next;
+}
+
 export async function invoke<T = void>(action: string, args: Record<string, unknown> = {}): Promise<T> {
   if (window.desktop) return window.desktop.invoke<T>(action, args);
   const settings = JSON.parse(localStorage.getItem('scratch-settings') || '{"theme":{"mode":"system"}}');
   switch (action) {
     case 'get_settings': return settings as T;
     case 'update_settings': {
-      const updated = { ...settings, ...(args.patch as Record<string, unknown>) };
+      const updated = mergeSettings(settings, args.patch as Partial<Settings>);
       localStorage.setItem('scratch-settings', JSON.stringify(updated));
       return updated as T;
     }
@@ -60,6 +70,11 @@ export async function invoke<T = void>(action: string, args: Record<string, unkn
     }
     default: throw new Error('This command is available in the desktop version.');
   }
+}
+/** What went wrong, as the desktop shell said it, without the wrapping Electron puts around it. */
+export function errorText(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.replace(/^Error invoking remote method '[^']*': /, "").replace(/^Error: /, "");
 }
 export const open = (options: Record<string, unknown> = {}) => invoke<string | null>('open_dialog', options);
 export const openUrl = (url: string) => invoke('open_url_safe', { url });

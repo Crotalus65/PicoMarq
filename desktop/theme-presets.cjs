@@ -9,6 +9,7 @@ const COLOR_KEYS = [
 ];
 const COLOR_SET = new Set(COLOR_KEYS);
 const DEFAULT_FONT = { baseFontFamily: 'system-sans', systemFontFamily: '', baseFontSize: 15, boldWeight: 600, lineHeight: 1.6 };
+const DEFAULT_TEXT_FONT = { baseFontFamily: 'ibm-plex-mono', systemFontFamily: '', baseFontSize: 14, textWeight: 400, lineHeight: 1.6 };
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const finiteIn = (value, minimum, maximum) => typeof value === 'number' && Number.isFinite(value) && value >= minimum && value <= maximum;
 
@@ -26,30 +27,36 @@ function parseColors(colors, label) {
   return result;
 }
 
+function parseFont(font, weightKey) {
+  if (!isRecord(font)) throw new Error('The theme must specify typography settings.');
+  if (!['system-sans', 'serif', 'monospace', 'ibm-plex-mono', 'system-font'].includes(font.baseFontFamily)) throw new Error('Unsupported font family.');
+  if (typeof font.systemFontFamily !== 'string' || font.systemFontFamily.length > 200) throw new Error('Invalid installed font name.');
+  if (!finiteIn(font.baseFontSize, 12, 24)) throw new Error('Font size is out of range.');
+  const weights = weightKey === 'textWeight' ? [400, 500, 600, 700, 800] : [500, 600, 700, 800];
+  if (!weights.includes(font[weightKey])) throw new Error('Invalid font weight.');
+  if (!finiteIn(font.lineHeight, 1, 2.5)) throw new Error('Line height is out of range.');
+  return {
+    baseFontFamily: font.baseFontFamily,
+    systemFontFamily: font.systemFontFamily,
+    baseFontSize: font.baseFontSize,
+    lineHeight: font.lineHeight,
+    [weightKey]: font[weightKey],
+  };
+}
+
 function validateAppearance(value) {
   if (!isRecord(value)) throw new Error('The theme is missing its appearance settings.');
   const mode = value.theme?.mode;
   if (mode !== 'light' && mode !== 'dark') throw new Error('A theme must specify Light or Dark mode.');
-  if (!isRecord(value.editorFont)) throw new Error('The theme must specify typography settings.');
-  const font = value.editorFont;
-  if (!['system-sans', 'serif', 'monospace', 'system-font'].includes(font.baseFontFamily)) throw new Error('Unsupported font family.');
-  if (typeof font.systemFontFamily !== 'string' || font.systemFontFamily.length > 200) throw new Error('Invalid installed font name.');
-  if (!finiteIn(font.baseFontSize, 12, 24)) throw new Error('Font size is out of range.');
-  if (![500, 600, 700, 800].includes(font.boldWeight)) throw new Error('Invalid bold weight.');
-  if (!finiteIn(font.lineHeight, 1, 2.5)) throw new Error('Line height is out of range.');
   if (!['full', 'custom'].includes(value.editorWidth)) throw new Error('Invalid page width setting.');
   if (!finiteIn(value.customEditorWidthPx, 480, 3840)) throw new Error('Custom page width is out of range.');
   if (!finiteIn(value.interfaceZoom, 0.5, 2)) throw new Error('Text zoom is out of range.');
   if (![1, 1.5, 2].includes(value.toolbarIconScale)) throw new Error('Invalid icon size.');
   return {
     theme: { mode },
-    editorFont: {
-      baseFontFamily: font.baseFontFamily,
-      systemFontFamily: font.systemFontFamily,
-      baseFontSize: font.baseFontSize,
-      boldWeight: font.boldWeight,
-      lineHeight: font.lineHeight,
-    },
+    editorFont: parseFont(value.editorFont, 'boldWeight'),
+    // A pre-1.5 theme supplies only Markdown typography.
+    ...(value.plainTextFont !== undefined ? { plainTextFont: parseFont(value.plainTextFont, 'textWeight') } : {}),
     editorWidth: value.editorWidth,
     customEditorWidthPx: value.customEditorWidthPx,
     interfaceZoom: value.interfaceZoom,
@@ -67,6 +74,7 @@ function captureTheme(settings) {
     appearance: validateAppearance({
       theme: { mode: settings.theme?.mode === 'dark' ? 'dark' : 'light' },
       editorFont: font,
+      plainTextFont: { ...DEFAULT_TEXT_FONT, ...settings.plainTextFont },
       editorWidth: settings.editorWidth === 'custom' ? 'custom' : 'full',
       customEditorWidthPx: settings.customEditorWidthPx ?? 768,
       interfaceZoom: settings.interfaceZoom ?? 1,
@@ -84,6 +92,7 @@ function defaultAppearance(mode) {
   return validateAppearance({
     theme: { mode: mode === 'dark' ? 'dark' : 'light' },
     editorFont: { ...DEFAULT_FONT },
+    plainTextFont: { ...DEFAULT_TEXT_FONT },
     editorWidth: 'full',
     customEditorWidthPx: 768,
     interfaceZoom: 1,
@@ -101,9 +110,15 @@ function parseTheme(text) {
   return validateAppearance(value.appearance);
 }
 function fallbackFont(appearance, installed) {
-  if (appearance.editorFont.baseFontFamily !== 'system-font') return appearance;
-  const requested = appearance.editorFont.systemFontFamily.trim().toLocaleLowerCase();
-  if (requested && installed.some(name => typeof name === 'string' && name.trim().toLocaleLowerCase() === requested)) return appearance;
-  return { ...appearance, editorFont: { ...appearance.editorFont, baseFontFamily: 'system-sans', systemFontFamily: '' } };
+  let result = appearance;
+  for (const key of ['editorFont', 'plainTextFont']) {
+    const font = appearance[key];
+    if (font?.baseFontFamily !== 'system-font') continue;
+    const requested = font.systemFontFamily.trim().toLocaleLowerCase();
+    if (requested && installed.some(name => typeof name === 'string' && name.trim().toLocaleLowerCase() === requested)) continue;
+    const fallback = key === 'editorFont' ? DEFAULT_FONT : DEFAULT_TEXT_FONT;
+    result = { ...result, [key]: { ...font, baseFontFamily: fallback.baseFontFamily, systemFontFamily: '' } };
+  }
+  return result;
 }
 module.exports = { captureTheme, parseTheme, fallbackFont, defaultAppearance, COLOR_KEYS };

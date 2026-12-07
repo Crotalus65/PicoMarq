@@ -2,6 +2,9 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { recentFiles } = require('./recent.cjs');
+const { decodePlainText, encodePlainText, NeedsUnicodeEncoding } = require('./plain-text.cjs');
+const { validateToolbar }=require('./toolbar-config.cjs');
+const { presets } = require('./toolbar-layouts.json');
 
 const viewKeys = ['sourceMode', 'selection', 'sourceSelection', 'scrollTop', 'sourceScrollTop', 'sourceScrollLeft', 'settingsOpen'];
 const windowKeys = ['x', 'y', 'width', 'height', 'maximized'];
@@ -30,7 +33,7 @@ async function atomicWrite(file, contents) {
   await fs.mkdir(path.dirname(file), { recursive: true });
   const temporary = path.join(path.dirname(file), `.${path.basename(file)}.${crypto.randomUUID()}.tmp`);
   try {
-    await fs.writeFile(temporary, contents, 'utf8');
+    await fs.writeFile(temporary, contents);
     await fs.rename(temporary, file);
   } finally {
     await fs.rm(temporary, { force: true });
@@ -40,7 +43,7 @@ async function atomicWrite(file, contents) {
 function createStore(directory) {
   const statePath = path.join(directory, 'session.json');
   const backupPath = path.join(directory, 'session-backup.json');
-  let state = { version: 1, settings: { theme: { mode: 'system' }, editorWidth: 'full' }, documents: [], activeDocumentId: null, settingsOpen: false, window: null, recentFiles: [] };
+  let state = { version: 1, settings: { theme: { mode: 'system' }, editorWidth: 'full', toolbarDefaultsVersion: 2 }, documents: [], activeDocumentId: null, settingsOpen: false, window: null, recentFiles: [] };
   let queue = Promise.resolve();
   async function load() {
     for (const candidate of [statePath, backupPath]) {
@@ -50,6 +53,15 @@ function createStore(directory) {
         const { document: _legacy, ...current } = parsed;
         state = { ...state, ...current, ...workspaceState(parsed) };
         state.settings = { ...state.settings, editorWidth: state.settings.editorWidth === 'custom' ? 'custom' : 'full' };
+        if (state.settings.toolbarLayout!==undefined) {
+          try { state.settings.toolbarLayout=validateToolbar(state.settings.toolbarLayout); } catch { delete state.settings.toolbarLayout; }
+        }
+        // Up to 1.5.1, applying Reset explicitly saved the built-in Prose layout.
+        // Migrate it once, so selecting Prose deliberately in 1.6 still persists.
+        if (state.settings.toolbarDefaultsVersion === undefined) {
+          if (JSON.stringify(state.settings.toolbarLayout) === JSON.stringify(presets.Prose)) delete state.settings.toolbarLayout;
+          state.settings.toolbarDefaultsVersion = 2;
+        }
         if (state.window) state.window = pick(state.window, windowKeys);
         state.recentFiles = recentFiles(parsed.recentFiles ?? state.documents.map(doc => doc.path).reverse());
         break;
@@ -99,23 +111,45 @@ function createStore(directory) {
   return { load, update, updateDocument, removeDocuments, get, flush: () => queue };
 }
 
+// Every document is read the same way, Markdown as well as plain text (through
+// 1.6.1 only .txt was): UTF-8, UTF-16 in either byte order or Windows-1252 is
+// recognized, the line endings are noted, and a file that is not text at all
+// (a Word document chosen through All files, a picture) is refused instead
+// of being shown as symbols that a Save would then write over the original.
+function decodeDocument(_file, bytes) {
+  return decodePlainText(bytes);
+}
 async function readDocument(file) {
-  const content = await fs.readFile(file, 'utf8');
+  const {content} = decodeDocument(file, await fs.readFile(file));
   const stat = await fs.stat(file);
-  return { path: file, content: content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'), modified: stat.mtimeMs / 1000, diskContent: content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n') };
+  return { path: file, content, modified: stat.mtimeMs / 1000, diskContent: content };
 }
 
-async function writeDocument(file, content, expectedContent, force = false) {
-  if (expectedContent !== undefined && !force) {
-    try {
-      const current = (await fs.readFile(file, 'utf8')).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-      if (current !== expectedContent) return { conflict: true };
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-      return { conflict: true, missing: true };
-    }
+async function writeDocument(file, content, expectedContent, force = false, { confirmUtf8, useUtf8 = false } = {}) {
+  // The file as it is on disk gives the encoding and line endings to keep.
+  let previous;
+  let bytes;
+  try { bytes = await fs.readFile(file); }
+  catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    if (!force && expectedContent !== undefined) return { conflict: true, missing: true };
   }
-  await atomicWrite(file, content);
+  if (bytes) {
+    // A file that is not text (or whose encoding is not recognized) is never
+    // written over: this throws, whatever kind of save it is.
+    previous = decodeDocument(file, bytes);
+    if (!force && expectedContent !== undefined && previous.content !== expectedContent) return { conflict: true };
+  }
+  let output;
+  try {
+    output = encodePlainText(content, previous, useUtf8);
+  } catch (error) {
+    if (!(error instanceof NeedsUnicodeEncoding) || !confirmUtf8) throw error;
+    if (!await confirmUtf8(error.message)) return { canceled: true };
+    // Another application may have edited or removed the file while the dialog was open.
+    return writeDocument(file, content, previous.content, false, { useUtf8: true });
+  }
+  await atomicWrite(file, output);
   return { ...await readDocument(file), conflict: false };
 }
 

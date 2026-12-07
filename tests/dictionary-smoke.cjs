@@ -43,13 +43,15 @@ async function main() {
 
   // 1. Nothing added yet: no question, just a note.
   await openSettings();
-  assert.deepEqual(await app.page.locator('h2').allTextContents().then(headings => headings.slice(-2)), ['Startup', 'Spelling'], 'Spelling should be the last section of Settings');
+  // Since 1.7.0 Spelling is part of the Writing group (it was a section of its own, the last one).
+  assert.deepEqual(await app.page.locator('h2').allTextContents(), ['Appearance', 'Typography', 'Layout', 'Writing', 'Startup'], 'Settings has five groups');
+  assert.equal(await button().evaluate(element => element.closest('section').querySelector('h2').textContent), 'Writing', 'Clear Custom Dictionary should be in Writing');
   await button().click();
   await status().waitFor({ timeout: 5000 });
   assert.equal(await status().innerText(), 'The custom dictionary is empty.');
   assert.deepEqual(await app.dialogs(), [], 'An empty dictionary needs no question');
   await closeSettings();
-  console.log('PASS: Settings ends with a Spelling section; an empty custom dictionary is reported without asking');
+  console.log('PASS: Spelling is in Settings > Writing; an empty custom dictionary is reported without asking');
 
   // 2. Add two words from the right-click menu, and ignore a third.
   for (const word of ['Qarth', 'Zorblat']) {

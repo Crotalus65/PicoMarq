@@ -189,8 +189,8 @@ async function main() {
   // Chromium checks only the text that holds the caret, so with the caret in
   // the Replace box it would clear every underline and bring none back.
   await command('replace');
-  const replaceBox = page().getByPlaceholder('Replace with...');
-  await page().getByPlaceholder('Find in note...').fill('Qarth is far');
+  const replaceBox = page().getByPlaceholder('Replace with…');
+  await page().getByPlaceholder('Find…').fill('Qarth is far');
   await replaceBox.fill('Qarth was far');
   const elsewhere = ['recieve', 'definately', 'seperate', 'occured'];
   samples = await watch(elsewhere, () => replaceBox.press('Control+Enter'), { duration: 3000 });

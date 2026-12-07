@@ -59,6 +59,24 @@ test('invalid files reject before modifying any preferences', () => {
   assert.throws(() => parseTheme(JSON.stringify({ ...theme, appearance: { ...theme.appearance, customColorsDark: { unknown: '#000000' } } })), /Unrecognized dark color/);
 });
 
+test('both font profiles travel with new themes and earlier themes apply only their Markdown profile', () => {
+  const plainTextFont = { baseFontFamily: 'system-font', systemFontFamily: 'Georgia', baseFontSize: 17, textWeight: 500, lineHeight: 1.8 };
+  const theme = captureTheme({ ...fullSettings(), plainTextFont });
+  const parsed = parseTheme(JSON.stringify(theme));
+  assert.deepEqual(parsed.plainTextFont, plainTextFont);
+  assert.equal(fallbackFont(parsed, ['Georgia']).plainTextFont.systemFontFamily, 'Georgia');
+  const fallback = fallbackFont(parsed, ['Literata']);
+  assert.equal(fallback.editorFont.systemFontFamily, 'Literata');
+  assert.deepEqual(fallback.plainTextFont, { ...plainTextFont, baseFontFamily: 'ibm-plex-mono', systemFontFamily: '' });
+  const invalid = structuredClone(theme);
+  invalid.appearance.plainTextFont.textWeight = 123;
+  assert.throws(() => parseTheme(JSON.stringify(invalid)), /weight/);
+  delete theme.appearance.plainTextFont;
+  const legacy = parseTheme(JSON.stringify(theme));
+  assert(!Object.hasOwn(legacy, 'plainTextFont'));
+  assert.deepEqual({ plainTextFont, ...legacy }.plainTextFont, plainTextFont);
+});
+
 test('Restore Default Theme gives the built-in appearance and keeps Light or Dark', () => {
   for (const mode of ['light', 'dark']) {
     const appearance = defaultAppearance(mode);

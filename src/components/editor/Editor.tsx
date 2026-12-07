@@ -41,18 +41,11 @@ import { Extension, InputRule, mergeAttributes } from "@tiptap/core";
 import { Fragment, Mark, type Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { closeHistory } from "@tiptap/pm/history";
 import { TextSelection } from "@tiptap/pm/state";
+import { Transform } from "@tiptap/pm/transform";
 import tippy, { type Instance as TippyInstance } from "tippy.js";
-import { open as openDialog, openUrl, invoke, resolveImageUrl, showContextMenu, type ContextMenuItem, type ViewState } from "../../lib/desktop";
+import { openUrl, invoke, errorText, resolveImageUrl, showContextMenu, type ContextMenuItem, type ViewState } from "../../lib/desktop";
 import { toast } from "sonner";
-import { mod, alt, shift, isMac } from "../../lib/platform";
-
-// Prepend https:// if no protocol is present
-function normalizeUrl(url: string): string {
-  const trimmed = url.trim();
-  if (!trimmed) return trimmed;
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
-}
+import { isMac } from "../../lib/platform";
 
 // Validate URL scheme for safe opening
 function isAllowedUrlScheme(url: string): boolean {
@@ -64,7 +57,7 @@ function isAllowedUrlScheme(url: string): boolean {
   }
 }
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { useTheme } from "../../context/ThemeContext";
+import { ibmPlexMonoFamily, useTheme } from "../../context/ThemeContext";
 import { Frontmatter } from "./Frontmatter";
 import { BlockMathEditor } from "./BlockMathEditor";
 import { LinkEditor } from "./LinkEditor";
@@ -77,27 +70,17 @@ import { ApplicationMenu } from "./ApplicationMenu";
 import { ScratchBlockMath } from "./MathExtensions";
 import { MarkdownEscape } from "./MarkdownEscape";
 import { Underline } from "./Underline";
+import { MarkdownPassThrough } from "./MarkdownPassThrough";
+import { parseMarkdown } from "../../lib/markdown-parse";
+import { isRelativeLink, normalizeUrl, shouldAutoLink } from "../../lib/links";
+import { hasRichFormatting, wordListsToHtml } from "../../lib/paste-html";
+import { isLinkedFile, pictureCount, pictureKind } from "../../lib/pictures";
 import { cn } from "../../lib/utils";
 import { ToolbarButton, Tooltip } from "../ui";
-import {
-  BoldIcon,
-  ItalicIcon,
-  Heading1Icon,
-  Heading2Icon,
-  Heading3Icon,
-  ListIcon,
-  ListOrderedIcon,
-  CheckSquareIcon,
-  QuoteIcon,
-  SeparatorIcon,
-  LinkIcon,
-  ImageIcon,
-  TableIcon,
-  SpinnerIcon,
-  CircleCheckIcon,
-  RefreshCwIcon,
-  SearchIcon,
-} from "../icons";
+import { SpinnerIcon, CircleCheckIcon, RefreshCwIcon } from "../icons";
+import { commandById, commandActive, commandEnabled, formatBarStateKey, menuState, type ToolbarContext, type ToolbarState } from './ToolbarCommands';
+import { Outline } from "./Outline";
+import { currentHeading, outlineOfMarkdown, sameOutline, type OutlineEntry } from "../../lib/outline";
 
 // Standard number-field shortcuts for KaTeX (shared between inline and block math)
 const katexMacros: Record<string, string> = {
@@ -148,180 +131,38 @@ function GridPicker({ onSelect }: GridPickerProps) {
 
 interface FormatBarProps {
   editor: TiptapEditor | null;
-  onAddLink: () => void;
-  onAddImage: () => void;
-  onFind: () => void;
+  /** What the commands act through, besides the editor. */
+  context: Omit<ToolbarContext, "editor">;
+  state: ToolbarState;
+  onCustomize: () => void;
 }
-
-/**
- * Every editor query the FormatBar renders from, in one place. The Editor
- * re-renders on a selection change only when one of these answers changes;
- * while a contenteditable is focused, each React commit walks its entire DOM
- * subtree to snapshot the selection, which is slow in a long document.
- * Keep this list in sync with the isActive() calls in FormatBar.
- */
-function formatBarStateKey(editor: TiptapEditor): string {
-  return [
-    editor.isActive("bold"),
-    editor.isActive("italic"),
-    editor.isActive("heading", { level: 1 }),
-    editor.isActive("heading", { level: 2 }),
-    editor.isActive("heading", { level: 3 }),
-    editor.isActive("bulletList"),
-    editor.isActive("orderedList"),
-    editor.isActive("taskList"),
-    editor.isActive("blockquote"),
-    editor.isActive("link"),
-    editor.isActive("table"),
-  ].map((active) => (active ? "1" : "0")).join("");
-}
-
-// FormatBar must re-render with parent to reflect editor.isActive() state changes
-// (editor instance is mutable, so memo would cause stale active states)
-function FormatBar({
-  editor,
-  onAddLink,
-  onAddImage,
-  onFind,
-}: FormatBarProps) {
-  const [tableMenuOpen, setTableMenuOpen] = useState(false);
-  const { toolbarIconScale } = useTheme();
-
+// The toolbar. It stays in place in Markdown Source, where the commands that
+// act on formatted text are grayed out (through 1.6.1 the whole toolbar went
+// away there, and with it Save, Find and the rest). Buttons that do not fit
+// in one row go on to the next (they used to scroll out of sight).
+function FormatBar({ editor, context, state, onCustomize }: FormatBarProps) {
+  const { toolbarIconScale, toolbarLayout } = useTheme();
+  const [openMenu,setOpenMenu] = useState<string | null>(null);
   if (!editor) return null;
-
-  return (
-    <div data-formatting-toolbar data-icon-size={toolbarIconScale} className="h-8 flex items-center gap-1 px-3 border-b border-border overflow-x-auto scrollbar-none">
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleBold().run()}
-        isActive={editor.isActive("bold")}
-        title={`Bold (${mod}${isMac ? "" : "+"}B)`}
-      >
-        <BoldIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleItalic().run()}
-        isActive={editor.isActive("italic")}
-        title={`Italic (${mod}${isMac ? "" : "+"}I)`}
-      >
-        <ItalicIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-      </ToolbarButton>
-      <div className="w-px h-4.5 border-l border-border mx-2" />
-
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
-        isActive={editor.isActive("heading", { level: 1 })}
-        title={`Heading 1 (${mod}${isMac ? "" : "+"}${alt}${isMac ? "" : "+"}1)`}
-      >
-        <Heading1Icon className="w-4.5 h-4.5 stroke-[1.5]" />
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-        isActive={editor.isActive("heading", { level: 2 })}
-        title={`Heading 2 (${mod}${isMac ? "" : "+"}${alt}${isMac ? "" : "+"}2)`}
-      >
-        <Heading2Icon className="w-4.5 h-4.5 stroke-[1.5]" />
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
-        isActive={editor.isActive("heading", { level: 3 })}
-        title={`Heading 3 (${mod}${isMac ? "" : "+"}${alt}${isMac ? "" : "+"}3)`}
-      >
-        <Heading3Icon className="w-4.5 h-4.5 stroke-[1.5]" />
-      </ToolbarButton>
-
-      <div className="w-px h-4.5 border-l border-border mx-2" />
-
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleBulletList().run()}
-        isActive={editor.isActive("bulletList")}
-        title={`Bullet List (${mod}${isMac ? "" : "+"}${shift}${isMac ? "" : "+"}8)`}
-      >
-        <ListIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleOrderedList().run()}
-        isActive={editor.isActive("orderedList")}
-        title={`Numbered List (${mod}${isMac ? "" : "+"}${shift}${isMac ? "" : "+"}7)`}
-      >
-        <ListOrderedIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleTaskList().run()}
-        isActive={editor.isActive("taskList")}
-        title="Task List"
-      >
-        <CheckSquareIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={() => editor.chain().focus().toggleBlockquote().run()}
-        isActive={editor.isActive("blockquote")}
-        title={`Blockquote (${mod}${isMac ? "" : "+"}${shift}${isMac ? "" : "+"}B)`}
-      >
-        <QuoteIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-      </ToolbarButton>
-      <ToolbarButton
-        onClick={() => editor.chain().focus().setHorizontalRule().run()}
-        isActive={false}
-        title="Horizontal Rule"
-      >
-        <SeparatorIcon />
-      </ToolbarButton>
-
-      <div className="w-px h-4.5 border-l border-border mx-2" />
-
-      <ToolbarButton
-        onClick={onAddLink}
-        isActive={editor.isActive("link")}
-        title={`Add Link (${mod}${isMac ? "" : "+"}K)`}
-      >
-        <LinkIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-      </ToolbarButton>
-      <ToolbarButton onClick={onAddImage} isActive={false} title="Add Image">
-        <ImageIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-      </ToolbarButton>
-      <DropdownMenu.Root open={tableMenuOpen} onOpenChange={setTableMenuOpen}>
-        <Tooltip content="Insert Table">
-          <DropdownMenu.Trigger asChild>
-            <ToolbarButton isActive={editor.isActive("table")}>
-              <TableIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-            </ToolbarButton>
-          </DropdownMenu.Trigger>
-        </Tooltip>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content
-            className="p-2.5 bg-bg border border-border rounded-md shadow-lg z-50"
-            onCloseAutoFocus={(e) => e.preventDefault()}
-          >
-            <GridPicker
-              onSelect={(rows, cols) => {
-                editor
-                  .chain()
-                  .focus()
-                  .insertTable({
-                    rows,
-                    cols,
-                    withHeaderRow: true,
-                  })
-                  .run();
-                setTableMenuOpen(false);
-              }}
-            />
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
-      {/* Find, at the far end of the row. In source view, where this row is
-          hidden, Ctrl+F opens it. */}
-      <ToolbarButton
-        onClick={onFind}
-        isActive={false}
-        title={`Find in document (${mod}${isMac ? "" : "+"}F)`}
-        aria-label="Find in document"
-        className="ml-auto"
-      >
-        <SearchIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-      </ToolbarButton>
-    </div>
-  );
+  const ctx: ToolbarContext = {editor,...context};
+  return <div data-formatting-toolbar data-icon-size={toolbarIconScale} role="toolbar" aria-label="Toolbar" className="min-h-8 flex flex-wrap items-center gap-x-1 px-3 border-b border-border" onContextMenu={e=>{e.preventDefault();onCustomize()}}>
+    {toolbarLayout.map((id,index)=>{
+      if(id==='separator') return <div key={index} className="w-px h-4.5 border-l border-border mx-2 shrink-0"/>;
+      if(id==='space') return <div key={index} className="flex-1 min-w-0"/>;
+      const command=commandById.get(id); if(!command) return null;
+      const Icon=command.icon;
+      const title=command.label+(command.shortcut??'');
+      const disabled=!commandEnabled(command,editor,state);
+      const isActive=commandActive(command,editor,state);
+      if(id==='table'||command.menu) return <DropdownMenu.Root key={id} open={openMenu===id} onOpenChange={open=>setOpenMenu(open?id:null)}>
+        <Tooltip content={title}><DropdownMenu.Trigger asChild><ToolbarButton disabled={disabled||state.source} className="disabled:opacity-40 disabled:cursor-not-allowed" aria-label={command.label} isActive={isActive}><Icon className="w-4.5 h-4.5 stroke-[1.5]"/></ToolbarButton></DropdownMenu.Trigger></Tooltip>
+        <DropdownMenu.Portal><DropdownMenu.Content className="p-2.5 bg-bg border border-border rounded-md shadow-lg z-50" onCloseAutoFocus={e=>e.preventDefault()}>
+          {id==='table'?<GridPicker onSelect={(rows,cols)=>{editor.chain().focus().insertTable({rows,cols,withHeaderRow:true}).run();setOpenMenu(null)}}/>:command.menu?.map(item=>{const c=commandById.get(item)!;const MenuIcon=c.icon;return <DropdownMenu.Item key={item} disabled={!commandEnabled(c,editor,state)} className="flex gap-2 items-center text-xs px-2 py-1.5 rounded cursor-pointer outline-none data-[highlighted]:bg-bg-emphasis data-[disabled]:opacity-40" onSelect={()=>c.run?.(ctx)}><MenuIcon className="w-4 h-4"/><span>{c.label}</span>{c.shortcut&&<span className="ml-auto pl-6 text-text-muted">{c.shortcut.trim().slice(1,-1)}</span>}</DropdownMenu.Item>})}
+        </DropdownMenu.Content></DropdownMenu.Portal>
+      </DropdownMenu.Root>;
+      return <ToolbarButton key={id} title={title} aria-label={title} disabled={disabled} className="disabled:opacity-40 disabled:cursor-not-allowed" isActive={isActive} onMouseDown={e=>e.preventDefault()} onClick={()=>command.run?.(ctx)}><Icon className="w-4.5 h-4.5 stroke-[1.5]"/></ToolbarButton>;
+    })}
+  </div>;
 }
 
 // Data source for preview mode — bypasses NotesContext
@@ -335,6 +176,7 @@ export interface PreviewModeData {
   save: (content: string) => Promise<void>;
   reload: () => Promise<void>;
   documentPath?: string | null;
+  plainText?: boolean;
   dirty?: boolean;
 }
 
@@ -344,9 +186,16 @@ export interface EditorHandle {
   command: (action: string) => void;
   /** "Ignore All" in the spelling menu: stop marking this word in this document. */
   ignoreSpelling: (word: string) => void;
+  /** Put a picture in: where it was dropped (window coordinates), or at the caret. */
+  insertPicture: (src: string, point?: { x: number; y: number }) => void;
+  /** The addresses of the pictures linked by where they are from the document's folder. */
+  linkedPictures: () => string[];
+  /** Run a toolbar command by its id (the Insert and Format menus). */
+  runCommand: (id: string) => void;
 }
 interface EditorProps {
   previewMode: PreviewModeData;
+  onApplicationCommand?: (action: string) => void;
   active?: boolean;
   initialSession?: ViewState;
   resumeSession?: ViewState;
@@ -458,13 +307,53 @@ function tableContextMenuItems(editor: TiptapEditor): ContextMenuItem[] {
   }
 }
 
+// The pictures in a document: where each one is, and its address.
+function picturesOf(doc: ProseMirrorNode): Array<{ pos: number; src: string }> {
+  const found: Array<{ pos: number; src: string }> = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name === "image") found.push({ pos, src: String(node.attrs.src ?? "") });
+    return true;
+  });
+  return found;
+}
+
+// The headings of a document in the formatted view. Headings stand at the
+// top level of the text; one inside a quotation or a list is not listed.
+function outlineOfDocument(doc: ProseMirrorNode): OutlineEntry[] {
+  const entries: OutlineEntry[] = [];
+  doc.forEach((node, offset) => {
+    if (node.type.name === "heading") entries.push({ level: Number(node.attrs.level) || 1, text: node.textContent.trim(), at: offset });
+  });
+  return entries;
+}
+
+// A picture that arrived as data, as the letters and digits it travels in.
+function blobAsBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
+    reader.onerror = () => reject(reader.error ?? new Error("The picture could not be read."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+// The last touches on serialized Markdown, the same for a save and for a copy.
+function finishMarkdown(markdown: string): string {
+  // Clean up nbsp entities that TipTap inserts (especially in table cells)
+  // The editor keeps an empty paragraph after a final list, table,
+  // picture or code block so that the caret has somewhere to go below
+  // it. It is not part of what was written: through 1.6.1 it put a
+  // line holding one space at the end of such a file.
+  return markdown.replace(/&nbsp;|&#160;/g, " ").replace(/(?:\n[ \t]*)+$/, "");
+}
+
 // Source view: a selection up to this many characters is counted for the
 // status bar on the next frame; a longer one after the selection has rested.
 const SOURCE_SELECTION_LIVE_LIMIT = 20000;
 // Find lists, highlights and steps through at most this many matches. Replace All takes them all.
 const MAX_SHOWN_MATCHES = 500;
 
-export function Editor({ previewMode, active = true, initialSession, resumeSession, onHandleReady, onWordCountChange, onSelectedWordCountChange }: EditorProps) {
+export function Editor({ previewMode, active = true, initialSession, resumeSession, onHandleReady, onWordCountChange, onSelectedWordCountChange, onApplicationCommand }: EditorProps) {
   const activeRef = useRef(active);
   activeRef.current = active;
   const resumeSessionRef = useRef(resumeSession);
@@ -483,14 +372,19 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
   const pendingSourceSessionRef = useRef<ViewState | null>(null);
   const documentPathRef = useRef(previewMode.documentPath ?? null);
   documentPathRef.current = previewMode.documentPath ?? null;
-  const { textDirection, smartTypography } = useTheme();
+  const { textDirection, smartTypography, toolbarLayout, outlineOpen, setOutlineOpen } = useTheme();
+  const layoutRef = useRef(toolbarLayout);
+  layoutRef.current = toolbarLayout;
+  const plainText = previewMode.plainText ?? /\.txt$/i.test(previewMode.documentPath ?? "");
+  // The outline belongs to Markdown documents.
+  const showOutline = outlineOpen && !plainText;
   // Read by the as-you-type rules on every keystroke, so the Settings toggle
   // applies immediately.
   const smartTypographyRef = useRef(smartTypography);
-  smartTypographyRef.current = smartTypography;
+  smartTypographyRef.current = smartTypography && !plainText;
   // Source mode state
-  const [sourceMode, setSourceMode] = useState(false);
-  const [sourceContent, setSourceContent] = useState("");
+  const [sourceMode, setSourceMode] = useState(plainText);
+  const [sourceContent, setSourceContent] = useState(plainText ? previewMode.content ?? "" : "");
   // The source textarea gets an explicit direction resolved from its text
   // instead of dir="auto": Chromium re-resolves an auto-directed text control
   // on every value change, which takes seconds for a multi-megabyte source.
@@ -502,22 +396,17 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
   // Force re-render when selection changes to update toolbar active states
   const [, setSelectionKey] = useState(0);
   const formatStateRef = useRef<string | null>(null);
-  // Delay transition classes until after initial mount to avoid format bar height animation on note load
-  const [hasTransitioned, setHasTransitioned] = useState(false);
-  useEffect(() => {
-    if (!hasTransitioned && currentNote) {
-      const id = requestAnimationFrame(() => setHasTransitioned(true));
-      return () => cancelAnimationFrame(id);
-    }
-  }, [hasTransitioned, currentNote]);
-
-  // Delay format bar / header transitions only when the sidebar needs to animate closed
-  const needsSidebarDelay = false;
+  // What the toolbar and the menus need to know besides the editor's own state.
+  const toolbarStateRef = useRef<ToolbarState>({ source: sourceMode, outline: showOutline });
+  toolbarStateRef.current = { source: sourceMode, outline: showOutline };
   const sourceContentRef = useRef(sourceContent);
   sourceContentRef.current = sourceContent;
   const sourceModeRef = useRef(sourceMode);
   sourceModeRef.current = sourceMode;
   const sourceTimeoutRef = useRef<number | null>(null);
+  // Set while PicoMarQ itself puts text into the source text box (Replace,
+  // a Tab): that text is not typing and gets no as-you-type conversion.
+  const programmaticInputRef = useRef(false);
   const sourceModeTransitionRef = useRef<{
     topBlockIndex: number;
     cursorBlockIndex: number;
@@ -532,6 +421,8 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
     Array<{ from: number; to: number }>
   >([]);
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
+  const [matchCase, setMatchCase] = useState(false);
+  const [wholeWord, setWholeWord] = useState(false);
   // Find lists and shows at most this many matches; whether there are more is shown as "500+".
   const [moreMatches, setMoreMatches] = useState(false);
   const allMatchesRef = useRef(0);
@@ -539,6 +430,10 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
   const saveTimeoutRef = useRef<number | null>(null);
   const linkPopupRef = useRef<TippyInstance | null>(null);
   const blockMathPopupRef = useRef<TippyInstance | null>(null);
+  // A picture that arrived as data (pasted, or dragged out of another
+  // program): asks whether to link or embed it, then puts it in.
+  const placePictureDataRef = useRef<(picture: Blob, point?: { x: number; y: number }) => void>(() => {});
+  const insertPictureRef = useRef<(src: string, point?: { x: number; y: number }) => void>(() => {});
   const isLoadingRef = useRef(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<TiptapEditor | null>(null);
@@ -565,9 +460,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
         if (cached && cached.doc === doc) return cached.markdown;
         // Same output as manager.serialize(editorInstance.getJSON()), but only
         // blocks that changed since the last call are rendered again.
-        let markdown = serializeDocumentMarkdown(manager, doc);
-        // Clean up nbsp entities that TipTap inserts (especially in table cells)
-        markdown = markdown.replace(/&nbsp;|&#160;/g, " ");
+        const markdown = finishMarkdown(serializeDocumentMarkdown(manager, doc));
         markdownCacheRef.current = { doc, markdown };
         return markdown;
       }
@@ -583,8 +476,9 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
   const findMatches = useCallback(
     (query: string, editorInstance: TiptapEditor | null, limit = MAX_SHOWN_MATCHES) => {
       allMatchesRef.current = 0;
-      if (!editorInstance || !query.trim()) return [];
-      const pattern = findPattern(query);
+      // A search for spaces is a search like any other.
+      if (!editorInstance || !query) return [];
+      const pattern = findPattern(query, plainText ? "literal" : "typographic", { matchCase, wholeWord });
       if (!pattern) return [];
       const { matches, total } = sourceModeRef.current
         ? findInText(sourceContentRef.current, pattern, limit)
@@ -592,7 +486,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
       allMatchesRef.current = total;
       return matches;
     },
-    [],
+    [plainText, matchCase, wholeWord],
   );
 
   // What Replace puts in at a match: the text of the Replace box, converted
@@ -604,13 +498,18 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
     if (sourceModeRef.current) {
       const content = sourceContentRef.current;
       const isProtected = protectedMarkdownPlaces(content);
-      return (from: number) => isProtected(from) ? replaceText : convertTypography(replaceText, content.slice(Math.max(0, from - 1), from)).text;
+      return (from: number) => {
+        if (isProtected(from)) return replaceText;
+        const before = content.slice(content.lastIndexOf("\n\n", Math.max(0, from - 1)) + 1, from);
+        return convertTypography(replaceText, before.slice(-1), before).text;
+      };
     }
     const doc = editorInstance.state.doc;
     return (from: number) => {
       const $from = doc.resolve(from);
       if ($from.parent.type.spec.code || $from.nodeAfter?.marks.some((mark) => mark.type.spec.code)) return replaceText;
-      return convertTypography(replaceText, $from.parent.textBetween(0, $from.parentOffset, undefined, " ").slice(-1)).text;
+      const before = $from.parent.textBetween(0, $from.parentOffset, undefined, " ");
+      return convertTypography(replaceText, before.slice(-1), before).text;
     };
   }, []);
 
@@ -849,12 +748,25 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
       }).configure({
         lowlight,
         defaultLanguage: null,
+        // Tab and Shift+Tab move code in and out by two spaces.
+        enableTabIndentation: true,
+        tabSize: 2,
       }),
       Placeholder.configure({
         placeholder: "Start writing...",
       }),
-      Link.configure({
+      // Typing at the end of a link writes ordinary text. (The stock link
+      // takes what is typed there into the link whenever addresses are
+      // linked as they are typed, which they are here.)
+      Link.extend({
+        inclusive() {
+          return false;
+        },
+      }).configure({
         openOnClick: false,
+        // An address typed without its beginning is taken for a secure one.
+        defaultProtocol: "https",
+        shouldAutoLink,
         HTMLAttributes: {
           class: "underline cursor-pointer",
         },
@@ -905,6 +817,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
       Markdown.configure({}),
       MarkdownEscape,
       Underline,
+      ...MarkdownPassThrough,
       SearchHighlight,
       QuietRecheck,
       Wikilink,
@@ -924,7 +837,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
     editorProps: {
       attributes: {
         class:
-          "prose prose-lg dark:prose-invert max-w-3xl mx-auto focus:outline-none min-h-full px-6 pt-8 pb-24",
+          "prose prose-lg dark:prose-invert max-w-3xl mx-auto focus:outline-none min-h-full px-6 pt-4 pb-24",
         spellcheck: "true",
         autocorrect: "on",
         autocapitalize: "sentences",
@@ -951,19 +864,20 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
           return fallback;
         }
       },
-      // Trap Tab key inside the editor
-      handleKeyDown: (_view, event) => {
-        if (event.key === "Tab") {
-          // Allow default tab behavior (indent in lists, etc.)
-          // but prevent focus from leaving the editor
-          return false;
-        }
-        return false;
-      },
+      // Word's list paragraphs arrive as lists.
+      transformPastedHTML: (html) => wordListsToHtml(html),
       // Pasted or dragged-in text was not typed, so Chromium would check only
       // the words near the cursor; have it check the whole document again.
-      handleDrop: (view) => {
+      handleDrop: (view, event) => {
         recheckSpelling(view.dom);
+        // A picture dragged out of another program arrives as data, not as
+        // a file on disk. (Files come in through the desktop shell.)
+        const picture = Array.from(event.dataTransfer?.files ?? []).find((file) => file.type.startsWith("image/"));
+        if (picture) {
+          event.preventDefault();
+          placePictureDataRef.current(picture, { x: event.clientX, y: event.clientY });
+          return true;
+        }
         return false;
       },
       // Handle markdown and image paste
@@ -972,26 +886,24 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
         const clipboardData = event.clipboardData;
         if (!clipboardData) return false;
 
-        // Check for images first
+        // A picture on the clipboard: a screenshot, or a picture copied from
+        // a web page or another program. Cells copied from a spreadsheet and
+        // text copied from some word processors bring a snapshot of
+        // themselves along with their text; that text is what is pasted.
         const items = Array.from(clipboardData.items);
         const imageItem = items.find((item) => item.type.startsWith("image/"));
 
-        if (imageItem) {
+        if (imageItem && !clipboardData.getData("text/plain").trim()) {
           const blob = imageItem.getAsFile();
           if (blob) {
-            // Convert blob to base64 and handle async operations
-            const reader = new FileReader();
-            reader.onload = () => {
-              editorRef.current?.chain().focus().setImage({ src: String(reader.result) }).run();
-            };
-            reader.onerror = () => {
-              console.error("Failed to read clipboard image:", reader.error);
-              toast.error("Failed to read clipboard image");
-            };
-            reader.readAsDataURL(blob);
+            placePictureDataRef.current(blob);
             return true; // Handled
           }
         }
+
+        // A passage that carries formatting of its own (from a word
+        // processor or a web page) is pasted with it.
+        if (hasRichFormatting(clipboardData.getData("text/html"))) return false;
 
         // Handle markdown text paste
         const text = clipboardData.getData("text/plain");
@@ -1012,7 +924,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
         const manager = currentEditor.storage.markdown?.manager;
         if (manager && typeof manager.parse === "function") {
           try {
-            const parsed = manager.parse(text);
+            const parsed = parseMarkdown(manager, text);
             if (parsed) {
               currentEditor.commands.insertContent(parsed);
               return true;
@@ -1029,16 +941,16 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
       editorRef.current = editorInstance;
     },
     onUpdate: () => {
-      if (isLoadingRef.current) return;
+      if (isLoadingRef.current || plainText) return;
       formattedChangedRef.current = true;
       scheduleSave();
     },
-    onSelectionUpdate: ({ editor: editorInstance }) => {
+    onTransaction: ({ editor: editorInstance }) => {
       // Trigger re-render to update toolbar active states, but only when the
       // toolbar would actually look different from what is on screen; a
       // re-render that paints the same toolbar is wasted, and costly while a
       // long document is focused.
-      if (formatBarStateKey(editorInstance) === formatStateRef.current) return;
+      if (formatBarStateKey(editorInstance, layoutRef.current, toolbarStateRef.current) === formatStateRef.current) return;
       setSelectionKey((k) => k + 1);
     },
     // Prevent flash of unstyled content during initial render
@@ -1075,8 +987,42 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
     setSearchQuery(query);
   }, []);
 
+  // Markdown Source and text files: put `text` in place of what stands
+  // between `from` and `to` the way typing would. The change is then one step
+  // of the text box's own undo history: Ctrl+Z takes it back, and what was
+  // done before it can still be undone. (Through 1.6.1 Replace set the whole
+  // text anew, which could not be undone and emptied the history.)
+  const replaceInSource = useCallback((from: number, to: number, text: string) => {
+    const value = sourceContentRef.current;
+    const next = value.slice(0, from) + text + value.slice(to);
+    if (next === value) return;
+    const textarea = scrollContainerRef.current?.querySelector("textarea");
+    if (textarea && textarea.value === value) {
+      const focused = document.activeElement;
+      const scrollTop = textarea.scrollTop;
+      textarea.focus({ preventScroll: true });
+      textarea.setSelectionRange(from, to);
+      programmaticInputRef.current = true;
+      let done = false;
+      try {
+        done = document.execCommand(text ? "insertText" : "delete", false, text);
+      } finally {
+        programmaticInputRef.current = false;
+      }
+      textarea.scrollTop = scrollTop;
+      if (focused instanceof HTMLElement && focused !== textarea) focused.focus({ preventScroll: true });
+      // The text box has reported its new text to handleSourceInput.
+      if (done && textarea.value === next) return;
+    }
+    formattedChangedRef.current = false;
+    markdownDraftRef.current = next;
+    sourceContentRef.current = next;
+    setSourceContent(next);
+    void saveNote(next);
+  }, [saveNote]);
+
   const replaceCurrent = useCallback((replaceText: string) => {
-    if (!editor || !searchQuery.trim()) return;
+    if (!editor || !searchQuery) return;
 
     // Recompute from current doc state to avoid stale debounced matches.
     const currentMatches = findMatches(searchQuery, editor);
@@ -1088,12 +1034,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
 
     const written = replacementWriter(replaceText, editor)(match.from);
     if (sourceModeRef.current) {
-      const content = sourceContentRef.current.slice(0, match.from) + written + sourceContentRef.current.slice(match.to);
-      formattedChangedRef.current = false;
-      markdownDraftRef.current = content;
-      sourceContentRef.current = content;
-      setSourceContent(content);
-      void saveNote(content);
+      replaceInSource(match.from, match.to, written);
     } else {
       editor.view.dispatch(editor.state.tr.insertText(written, match.from, match.to));
       // Chromium checks only what it sees typed: have the new text checked.
@@ -1115,7 +1056,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
       setCurrentMatchIndex(0);
       updateSearchHighlights([], 0, editor);
     }
-  }, [editor, searchQuery, currentMatchIndex, findMatches, replacementWriter, updateSearchHighlights]);
+  }, [editor, searchQuery, currentMatchIndex, findMatches, replacementWriter, replaceInSource, updateSearchHighlights]);
 
   const replaceAll = useCallback((replaceText: string) => {
     if (!editor || !searchQuery) return;
@@ -1126,22 +1067,21 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
     const written = currentMatches.map((match) => write(match.from));
 
     if (sourceModeRef.current) {
+      // One change, from the first match to the last: one Ctrl+Z takes
+      // every replacement back.
       const source = sourceContentRef.current;
+      const first = currentMatches[0].from;
       const parts: string[] = [];
-      let copied = 0;
+      let copied = first;
       currentMatches.forEach((match, i) => {
         parts.push(source.slice(copied, match.from), written[i]);
         copied = match.to;
       });
-      parts.push(source.slice(copied));
-      const content = parts.join("");
-      formattedChangedRef.current = false;
-      markdownDraftRef.current = content;
-      sourceContentRef.current = content;
-      setSourceContent(content);
-      void saveNote(content);
-      setSearchMatches([]);
-      setMoreMatches(false);
+      replaceInSource(first, copied, parts.join(""));
+      const remaining = findMatches(searchQuery, editor);
+      setSearchMatches(remaining);
+      setMoreMatches(allMatchesRef.current > remaining.length);
+      setCurrentMatchIndex(0);
       return;
     }
     // One change for each paragraph, from the end of the document backward:
@@ -1170,11 +1110,11 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
     setMoreMatches(allMatchesRef.current > newMatches.length);
     setCurrentMatchIndex(0);
     updateSearchHighlights(newMatches, 0, editor);
-  }, [editor, searchQuery, findMatches, replacementWriter, updateSearchHighlights]);
+  }, [editor, searchQuery, findMatches, replacementWriter, replaceInSource, updateSearchHighlights]);
 
   // Debounced search effect
   useEffect(() => {
-    if (!searchQuery.trim()) {
+    if (!searchQuery) {
       setSearchMatches([]);
       setMoreMatches(false);
       setCurrentMatchIndex(0);
@@ -1212,6 +1152,16 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
         if ((e.metaKey || e.ctrlKey) && link.href) {
           // Use raw href attribute and normalize to handle protocol-less URLs
           const rawHref = link.getAttribute("href") ?? "";
+          if (rawHref.startsWith("#")) {
+            toast.info("This link points to a place in this document. PicoMarQ follows links to web pages, e-mail addresses, and Markdown or text files.");
+            return;
+          }
+          // Another document, written by where it is from this one:
+          // [the next chapter](chapter2.md). It opens in a window of its own.
+          if (isRelativeLink(rawHref)) {
+            invoke("open_linked_document", { href: rawHref }).catch((error) => toast.error(errorText(error)));
+            return;
+          }
           const normalizedHref = normalizeUrl(rawHref);
           if (isAllowedUrlScheme(normalizedHref)) {
             openUrl(normalizedHref).catch((error) =>
@@ -1240,6 +1190,29 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
     }
 
     const isSameNote = currentNote.id === loadedNoteIdRef.current;
+    if (plainText) {
+      if (!isSameNote) {
+        loadedNoteIdRef.current = currentNote.id;
+        loadedModifiedRef.current = currentNote.modified;
+        markdownDraftRef.current = currentNote.content;
+        sourceContentRef.current = currentNote.content;
+        formattedChangedRef.current = false;
+        setSourceContent(currentNote.content);
+        setSourceMode(true);
+        const session = initialSessionRef.current;
+        initialSessionRef.current = undefined;
+        requestAnimationFrame(() => {
+          const textarea = scrollContainerRef.current?.querySelector('textarea');
+          if (!textarea) return;
+          if (activeRef.current) textarea.focus({preventScroll:true});
+          textarea.setSelectionRange(session?.sourceSelection?.start ?? 0, session?.sourceSelection?.end ?? 0, session?.sourceSelection?.direction ?? 'none');
+          textarea.scrollTop = session?.sourceScrollTop ?? 0;
+          textarea.scrollLeft = session?.sourceScrollLeft ?? 0;
+        });
+      }
+      return;
+    }
+
 
     // Detect rename BEFORE flush to prevent stale-ID saves from creating duplicates.
     // When a save renames the file (title changed), the ID changes but we're still
@@ -1287,7 +1260,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
         const manager = editor.storage.markdown?.manager;
         if (manager) {
           try {
-            const parsed = manager.parse(currentNote.content);
+            const parsed = parseMarkdown(manager, currentNote.content);
             editor.commands.setContent(parsed);
           } catch {
             editor.commands.setContent(currentNote.content);
@@ -1326,7 +1299,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
     const manager = editor.storage.markdown?.manager;
     if (manager) {
       try {
-        const parsed = manager.parse(currentNote.content);
+        const parsed = parseMarkdown(manager, currentNote.content);
         load(parsed);
       } catch {
         // Fallback to plain text if parsing fails
@@ -1383,6 +1356,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
     editor,
     flushPendingSave,
     reloadVersion,
+    plainText,
   ]);
 
   // Scroll to top on mount (e.g., when returning from settings)
@@ -1540,25 +1514,15 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
     });
   }, [editor, closeBlockMathPopup]);
 
-  // Image handler
+  // Insert > Picture: choose a file; the desktop shell links or embeds it
+  // (Settings > Writing > Pictures) and says what to write in the document.
   const handleAddImage = useCallback(async () => {
     if (!editor) return;
-    const selected = await openDialog({
-      multiple: false,
-      filters: [
-        {
-          name: "Images",
-          extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"],
-        },
-      ],
-    });
-    if (selected) {
-      try {
-        const src = await invoke<string>("read_image", { path: selected });
-        editor.chain().focus().setImage({ src }).run();
-      } catch (error) {
-        console.error("Failed to add image:", error);
-      }
+    try {
+      const placed = await invoke<{ src: string } | null>("insert_picture");
+      if (placed) insertPictureRef.current(placed.src);
+    } catch (error) {
+      toast.error(errorText(error));
     }
   }, [editor]);
 
@@ -1658,7 +1622,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
   // Toggle source mode — computes anchor data and toggles state;
   // focus/scroll restoration happens in the useLayoutEffect below.
   const toggleSourceMode = useCallback(() => {
-    if (!editor) return;
+    if (!editor || plainText) return;
     const container = scrollContainerRef.current;
 
     if (!sourceMode) {
@@ -1742,7 +1706,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
       const manager = editor.storage.markdown?.manager;
       if (manager) {
         try {
-          const parsed = manager.parse(sourceContent);
+          const parsed = parseMarkdown(manager, sourceContent);
           editor.commands.setContent(parsed);
         } catch {
           editor.commands.setContent(sourceContent);
@@ -1756,7 +1720,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
       recheckSpelling(editor.view.dom);
       setSourceMode(false);
     }
-  }, [editor, sourceMode, sourceContent, getMarkdown, currentNote?.content]);
+  }, [editor, sourceMode, sourceContent, getMarkdown, currentNote?.content, plainText]);
 
   // Restore focus and scroll position after source mode transitions.
   // useLayoutEffect runs synchronously after React commits DOM changes,
@@ -1874,6 +1838,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
     const native = event.nativeEvent as InputEvent;
     if (
       smartTypographyRef.current &&
+      !programmaticInputRef.current &&
       native.inputType === "insertText" &&
       typeof native.data === "string" &&
       native.data.length === 1 &&
@@ -1889,6 +1854,305 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
     }
     handleSourceChange(textarea.value);
   }, [handleSourceChange]);
+
+  // Markdown Source: Bold and Italic put the Markdown markers around the
+  // selection (through execCommand, so Ctrl+Z undoes it) and leave the
+  // selection, or the caret, between them.
+  const wrapSourceSelection = useCallback((marker: string) => {
+    const textarea = scrollContainerRef.current?.querySelector("textarea");
+    if (!textarea || plainText) return;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selected = textarea.value.slice(start, end);
+    textarea.focus({ preventScroll: true });
+    programmaticInputRef.current = true;
+    try {
+      if (!document.execCommand("insertText", false, `${marker}${selected}${marker}`)) {
+        textarea.setRangeText(`${marker}${selected}${marker}`, start, end, "end");
+        handleSourceChange(textarea.value);
+      }
+    } finally {
+      programmaticInputRef.current = false;
+    }
+    textarea.setSelectionRange(start + marker.length, start + marker.length + selected.length);
+  }, [plainText, handleSourceChange]);
+
+  // Put a picture into the document: at the place it was dropped, or at the
+  // caret. In Markdown Source its Markdown is typed in.
+  const insertPicture = useCallback((src: string, point?: { x: number; y: number }) => {
+    if (!editor || plainText) return;
+    if (sourceModeRef.current) {
+      const textarea = scrollContainerRef.current?.querySelector("textarea");
+      if (!textarea) return;
+      const markdown = `![](${src})`;
+      textarea.focus({ preventScroll: true });
+      programmaticInputRef.current = true;
+      try {
+        if (!document.execCommand("insertText", false, markdown)) {
+          textarea.setRangeText(markdown, textarea.selectionStart, textarea.selectionEnd, "end");
+          handleSourceChange(textarea.value);
+        }
+      } finally {
+        programmaticInputRef.current = false;
+      }
+      return;
+    }
+    const dropped = point ? editor.view.posAtCoords({ left: point.x, top: point.y })?.pos : undefined;
+    if (dropped !== undefined) editor.chain().focus().insertContentAt(dropped, { type: "image", attrs: { src } }).run();
+    else editor.chain().focus().setImage({ src }).run();
+  }, [editor, plainText, handleSourceChange]);
+  insertPictureRef.current = insertPicture;
+  placePictureDataRef.current = (picture, point) => {
+    void (async () => {
+      try {
+        const placed = await invoke<{ src: string } | null>("place_picture", {
+          data: await blobAsBase64(picture), type: picture.type, name: picture instanceof File ? picture.name : "",
+        });
+        if (placed) insertPicture(placed.src, point);
+      } catch (error) {
+        toast.error(errorText(error));
+      }
+    })();
+  };
+
+  // The document as the formatted view holds it, also while Markdown Source is open.
+  const currentDocument = useCallback((): ProseMirrorNode | null => {
+    if (!editor) return null;
+    if (!sourceModeRef.current) return editor.state.doc;
+    const manager = editor.storage.markdown?.manager;
+    if (!manager) return null;
+    try {
+      return editor.schema.nodeFromJSON(parseMarkdown(manager, sourceContentRef.current));
+    } catch {
+      return null;
+    }
+  }, [editor]);
+
+  // The addresses of the pictures linked by where they are from the
+  // document's folder (asked for by Save As, to bring them along).
+  const linkedPictures = useCallback((): string[] => {
+    const doc = plainText ? null : currentDocument();
+    return doc ? [...new Set(picturesOf(doc).map((picture) => picture.src).filter((src) => pictureKind(src) === "relative"))] : [];
+  }, [currentDocument, plainText]);
+
+  // Format > Embed Linked Pictures (to: "embedded") and Move Embedded
+  // Pictures to Files (to: "linked"): every picture of the one kind becomes
+  // the other, in one step that Ctrl+Z takes back.
+  const convertPictures = useCallback(async (to: "embedded" | "linked") => {
+    if (!editor || plainText || sourceModeRef.current) return;
+    const all = picturesOf(editor.state.doc);
+    const wanted = (src: string) => (to === "embedded" ? isLinkedFile(src) : pictureKind(src) === "embedded");
+    const sources = [...new Set(all.map((picture) => picture.src).filter(wanted))];
+    if (!sources.length) {
+      if (to === "linked") toast.info("There are no embedded pictures in this document.");
+      else if (all.some((picture) => pictureKind(picture.src) === "web")) toast.info("There are no linked picture files to embed. Pictures on the web stay links.");
+      else toast.info("There are no linked pictures in this document.");
+      return;
+    }
+    let replies: Array<string | null>;
+    try {
+      replies = to === "embedded"
+        ? await invoke<Array<string | null>>("read_pictures", { sources })
+        : await invoke<Array<string | null>>("extract_pictures", { pictures: sources });
+    } catch (error) {
+      toast.error(errorText(error));
+      return;
+    }
+    const converted = new Map(sources.map((source, index) => [source, replies[index] ?? null]));
+    // The document may have changed while the files were read: go by what is in it now.
+    const tr = closeHistory(editor.state.tr);
+    let done = 0;
+    let failed = 0;
+    for (const { pos, src } of picturesOf(editor.state.doc)) {
+      if (!converted.has(src)) continue;
+      const address = converted.get(src);
+      if (!address) { failed++; continue; }
+      tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.nodeAt(pos)?.attrs, src: address });
+      done++;
+    }
+    if (done) editor.view.dispatch(tr);
+    if (to === "embedded") {
+      const missing = failed ? ` ${pictureCount(failed)} could not be found and ${failed === 1 ? "stays a link" : "stay links"}.` : "";
+      if (done) toast.success(`${pictureCount(done)} embedded in the document.${missing}`);
+      else toast.error(`Nothing was embedded.${missing}`);
+    } else if (done) toast.success(`${pictureCount(done)} moved to the “pictures” folder beside the document.`);
+    else toast.error("The embedded pictures could not be moved to files.");
+  }, [editor, plainText]);
+
+  // File > Save a Copy with Pictures Embedded: a second file that holds its
+  // pictures, to send or to keep. This document stays as it is, linked.
+  const saveEmbeddedCopy = useCallback(async () => {
+    if (!editor || plainText) return;
+    const manager = editor.storage.markdown?.manager;
+    const doc = currentDocument();
+    if (!manager || !doc) { toast.error("The document could not be read."); return; }
+    try {
+      const all = picturesOf(doc);
+      const sources = [...new Set(all.map((picture) => picture.src).filter(isLinkedFile))];
+      const replies = sources.length ? await invoke<Array<string | null>>("read_pictures", { sources }) : [];
+      const embedded = new Map(sources.map((source, index) => [source, replies[index] ?? null]));
+      const copy = new Transform(doc);
+      let done = 0;
+      let failed = 0;
+      for (const { pos, src } of all) {
+        if (!embedded.has(src)) continue;
+        const address = embedded.get(src);
+        if (!address) { failed++; continue; }
+        copy.setNodeMarkup(pos, undefined, { ...doc.nodeAt(pos)?.attrs, src: address });
+        done++;
+      }
+      const saved = await invoke<{ path: string } | null>("save_copy", { content: finishMarkdown(serializeDocumentMarkdown(manager, copy.doc)) });
+      if (!saved) return;
+      const name = saved.path.split(/[\\/]/).pop();
+      const missing = failed ? ` ${pictureCount(failed)} could not be found and ${failed === 1 ? "is still a link" : "are still links"} in the copy.` : "";
+      toast.success(`Saved ${name} with ${done ? pictureCount(done) : "no pictures"} embedded.${missing}`);
+    } catch (error) {
+      toast.error(errorText(error));
+    }
+  }, [editor, plainText, currentDocument]);
+
+  // Insert > Footnote: the next number goes in at the caret, [^3], and its
+  // line, "[^3]: ", is added at the end of the document with the caret on it,
+  // ready for the note. On a footnote's own line the same command goes back
+  // to the place in the text the note belongs to.
+  const insertFootnote = useCallback(() => {
+    if (!editor || plainText || sourceModeRef.current) return;
+    const { state } = editor;
+    const { doc, selection, schema } = state;
+    const $from = selection.$from;
+    const ownLine = $from.depth === 1 && $from.parent.type.name === "paragraph" ? /^\[\^([^\]\s]+)\]:/.exec($from.parent.textContent) : null;
+    if (ownLine) {
+      const mark = `[^${ownLine[1]}]`;
+      let found = -1;
+      doc.descendants((node, pos) => {
+        if (found !== -1 || !node.isText || !node.text) return found === -1;
+        for (let index = node.text.indexOf(mark); index !== -1; index = node.text.indexOf(mark, index + 1)) {
+          // Not the note's own line, which begins with the same mark and a colon.
+          if (node.text[index + mark.length] === ":" && doc.resolve(pos).parentOffset + index === 0) continue;
+          found = pos + index + mark.length;
+          break;
+        }
+        return found === -1;
+      });
+      if (found === -1) toast.info(`There is no ${mark} in the text for this note yet.`);
+      else editor.chain().focus().setTextSelection(found).scrollIntoView().run();
+      return;
+    }
+    if (!$from.parent.isTextblock || $from.parent.type.spec.code) {
+      toast.info("Put the caret in the text where the footnote’s number should go.");
+      return;
+    }
+    let highest = 0;
+    doc.descendants((node) => {
+      if (node.isText && node.text) for (const match of node.text.matchAll(/\[\^(\d+)\]/g)) highest = Math.max(highest, Number(match[1]));
+      return true;
+    });
+    const mark = `[^${highest + 1}]`;
+    const tr = closeHistory(state.tr);
+    tr.insertText(mark, selection.to);
+    const line = schema.nodes.paragraph.create(null, schema.text(`${mark}: `));
+    const last = tr.doc.lastChild;
+    const end = tr.doc.content.size;
+    // The empty paragraph the editor keeps at the end takes the note.
+    if (last && last.type.name === "paragraph" && last.content.size === 0) tr.replaceWith(end - last.nodeSize, end, line);
+    else tr.insert(end, line);
+    tr.setSelection(TextSelection.create(tr.doc, tr.doc.content.size - 1)).scrollIntoView();
+    editor.view.dispatch(tr);
+    editor.view.focus();
+  }, [editor, plainText]);
+
+  // What the toolbar's commands and the Insert and Format menus act through.
+  const toolbarContext = useMemo<Omit<ToolbarContext, "editor">>(() => ({
+    source: sourceMode,
+    addLink: handleAddLink,
+    addImage: () => { void handleAddImage(); },
+    find: openEditorSearch,
+    footnote: insertFootnote,
+    dispatch: (action) => onApplicationCommand?.(action),
+    editMath: handleEditBlockMath,
+  }), [sourceMode, handleAddLink, handleAddImage, openEditorSearch, insertFootnote, onApplicationCommand, handleEditBlockMath]);
+  const runCommand = useCallback((id: string) => {
+    // Insert > Table > 3 Columns: a header row and two rows; Tab in the last cell adds a row.
+    const table = /^table-([2-5])$/.exec(id);
+    if (table) {
+      if (editor && !plainText && !sourceModeRef.current) editor.chain().focus().insertTable({ rows: 3, cols: Number(table[1]), withHeaderRow: true }).run();
+      return;
+    }
+    const command = commandById.get(id);
+    if (!editor || plainText || !command?.run || !commandEnabled(command, editor, toolbarStateRef.current)) return;
+    command.run({ editor, ...toolbarContext });
+  }, [editor, plainText, toolbarContext]);
+  // The Insert and Format menus ask what is switched on and what is out of reach.
+  const currentMenuState = useCallback(() => ({
+    ...toolbarStateRef.current,
+    ...(editor ? menuState(editor, toolbarStateRef.current) : { active: [], disabled: [] }),
+  }), [editor]);
+
+  // The outline: the document's headings, kept up to date shortly after the
+  // text changes, and the heading the caret is under.
+  const [outline, setOutline] = useState<OutlineEntry[]>([]);
+  const [outlineCurrent, setOutlineCurrent] = useState(-1);
+  const outlineRef = useRef(outline);
+  outlineRef.current = outline;
+  const readOutline = useCallback((): OutlineEntry[] => {
+    if (!editor) return [];
+    return sourceModeRef.current ? outlineOfMarkdown(sourceContentRef.current) : outlineOfDocument(editor.state.doc);
+  }, [editor]);
+  const caretPosition = useCallback((): number => {
+    if (!editor) return 0;
+    if (!sourceModeRef.current) return editor.state.selection.from;
+    return scrollContainerRef.current?.querySelector("textarea")?.selectionStart ?? 0;
+  }, [editor]);
+  useEffect(() => {
+    if (!showOutline || !editor) return;
+    let timer: number | null = null;
+    let frame: number | null = null;
+    const markCurrent = () => {
+      frame = null;
+      setOutlineCurrent(currentHeading(outlineRef.current, caretPosition()));
+    };
+    const refresh = () => {
+      timer = null;
+      const next = readOutline();
+      if (!sameOutline(next, outlineRef.current)) { outlineRef.current = next; setOutline(next); }
+      markCurrent();
+    };
+    const changed = () => { if (timer === null) timer = window.setTimeout(refresh, 200); };
+    const moved = () => { if (frame === null) frame = requestAnimationFrame(markCurrent); };
+    refresh();
+    editor.on("update", changed);
+    editor.on("selectionUpdate", moved);
+    document.addEventListener("selectionchange", moved);
+    return () => {
+      editor.off("update", changed);
+      editor.off("selectionUpdate", moved);
+      document.removeEventListener("selectionchange", moved);
+      if (timer !== null) clearTimeout(timer);
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+    // sourceContent: typing in Markdown Source changes the headings too.
+  }, [showOutline, editor, sourceMode, sourceContent, readOutline, caretPosition]);
+  const goToHeading = useCallback((index: number) => {
+    if (!editor) return;
+    // The text may have changed since the list was drawn.
+    const entry = readOutline()[index] ?? outlineRef.current[index];
+    if (!entry) return;
+    const container = scrollContainerRef.current;
+    if (sourceModeRef.current) {
+      const textarea = container?.querySelector("textarea");
+      if (!textarea) return;
+      textarea.focus({ preventScroll: true });
+      textarea.setSelectionRange(entry.at, entry.at);
+      textarea.scrollTop = entry.at === 0 ? 0 : Math.max(0, textareaOffsetTops(textarea, [entry.at])[0] - 8);
+      return;
+    }
+    const position = Math.min(entry.at + 1, editor.state.doc.content.size);
+    editor.chain().focus(undefined, { scrollIntoView: false }).setTextSelection(position).run();
+    const heading = editor.view.nodeDOM(entry.at);
+    if (container && heading instanceof HTMLElement) {
+      container.scrollTo({ top: Math.max(0, container.scrollTop + heading.getBoundingClientRect().top - container.getBoundingClientRect().top - 12), behavior: "smooth" });
+    }
+  }, [editor, readOutline]);
 
   // Edit > Apply Smart Typography: convert the whole document in one undo step.
   const applySmartTypography = useCallback(() => {
@@ -1920,8 +2184,8 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
       if (!node.isText || !node.text) return true;
       if (node.marks.some((mark) => mark.type.spec.code)) return true;
       const $pos = doc.resolve(pos);
-      const previous = $pos.parent.textBetween(0, $pos.parentOffset, undefined, " ").slice(-1);
-      const converted = convertTypography(node.text, previous);
+      const before = $pos.parent.textBetween(0, $pos.parentOffset, undefined, " ");
+      const converted = convertTypography(node.text, before.slice(-1), before);
       if (converted.count > 0) {
         changes.push({ from: pos, to: pos + node.nodeSize, text: converted.text, marks: node.marks });
         count += converted.count;
@@ -1994,39 +2258,43 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
         const words = ignoreWord(currentNote.id, word);
         editor.view.dispatch(editor.state.tr.setMeta(ignoredSpellingKey, { words }));
       },
+      insertPicture,
+      linkedPictures,
+      runCommand,
       command: (action) => {
         if (action === 'source') toggleSourceMode();
-        else if (action === 'smart-typography') applySmartTypography();
+        else if (action === 'add-picture' && !plainText) void handleAddImage();
+        else if (action === 'footnote') insertFootnote();
+        else if (action === 'embed-pictures') void convertPictures("embedded");
+        else if (action === 'extract-pictures') void convertPictures("linked");
+        else if (action === 'save-embedded-copy') void saveEmbeddedCopy();
+        else if (action === 'smart-typography' && !plainText) applySmartTypography();
         // The dictionary changed (Settings > Clear Custom Dictionary).
-        else if (action === 'recheck-spelling') recheckSpelling(editor.view.dom);
+        else if (action === 'recheck-spelling') recheckSpelling(sourceModeRef.current ? scrollContainerRef.current?.querySelector('textarea') ?? editor.view.dom : editor.view.dom);
         else if (action === 'find' || action === 'replace') {
           if (action === 'replace') setIsReplaceOpen(true);
           openEditorSearch();
-        } else if (action === 'undo' || action === 'redo') {
+        } else if (action === 'undo' || action === 'redo' || action === 'document-undo' || action === 'document-redo') {
+          // "document-…" is the toolbar button: the document, wherever the caret is.
+          const step = action.endsWith('undo') ? 'undo' : 'redo';
           const textarea = scrollContainerRef.current?.querySelector('textarea');
-          if (sourceMode && textarea) { textarea.focus({ preventScroll: true }); void invoke('clipboard_action', { action }); }
-          else editor.chain().focus()[action]().run();
-        } else if (action === 'bold' || action === 'italic') {
+          if (sourceMode && textarea) { textarea.focus({ preventScroll: true }); void invoke('clipboard_action', { action: step }); }
+          else editor.chain().focus()[step]().run();
+        } else if (['cut','copy','paste','selectAll'].includes(action)) {
+          const target = sourceModeRef.current ? scrollContainerRef.current?.querySelector('textarea') : editor.view.dom;
+          target?.focus({preventScroll:true});
+          void invoke('clipboard_action', {action});
+        } else if (!plainText && (action === 'bold' || action === 'italic')) {
           // Right-click menu. In the formatted view the mark is toggled; in the
           // source view the selection is wrapped in Markdown markers (through
           // execCommand, so Ctrl+Z undoes it), with the caret left inside.
-          const textarea = scrollContainerRef.current?.querySelector('textarea');
-          if (sourceMode && textarea) {
-            const marker = action === 'bold' ? '**' : '*';
-            const start = textarea.selectionStart, end = textarea.selectionEnd;
-            const selected = textarea.value.slice(start, end);
-            textarea.focus({ preventScroll: true });
-            if (!document.execCommand('insertText', false, `${marker}${selected}${marker}`)) {
-              textarea.setRangeText(`${marker}${selected}${marker}`, start, end, 'end');
-              handleSourceChange(textarea.value);
-            }
-            textarea.setSelectionRange(start + marker.length, start + marker.length + selected.length);
-          } else if (action === 'bold') editor.chain().focus().toggleBold().run();
+          if (sourceMode) wrapSourceSelection(action === 'bold' ? '**' : '*');
+          else if (action === 'bold') editor.chain().focus().toggleBold().run();
           else editor.chain().focus().toggleItalic().run();
         }
       },
     });
-  }, [editor, currentNote, sourceMode, sourceContent, onHandleReady, getMarkdown, toggleSourceMode, openEditorSearch, applySmartTypography, handleSourceChange]);
+  }, [editor, currentNote, sourceMode, sourceContent, onHandleReady, getMarkdown, toggleSourceMode, openEditorSearch, applySmartTypography, handleSourceChange, plainText, insertPicture, linkedPictures, handleAddImage, convertPictures, saveEmbeddedCopy, runCommand, insertFootnote, wrapSourceSelection]);
 
   // Source view: the count needs a full Markdown parse (so formatting markers
   // and link targets are excluded exactly as in the formatted view), which is
@@ -2051,19 +2319,20 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
     return undefined;
   }, []);
   const countMarkdownWords = useCallback((source: string, kind: 'total' | 'selection') => {
+    if (plainText) return countWords(source);
     const cached = cachedMarkdownWords(source);
     if (cached !== undefined) return cached;
     let count: number;
     try {
       const manager = editor?.storage.markdown?.manager;
       if (!editor || !manager) throw new Error('Markdown parser is unavailable.');
-      count = countDocumentWords(editor.schema.nodeFromJSON(manager.parse(source)));
+      count = countDocumentWords(editor.schema.nodeFromJSON(parseMarkdown(manager, source)));
     } catch {
       count = countWords(source);
     }
     sourceWordCacheRef.current[kind] = { source, count };
     return count;
-  }, [editor, cachedMarkdownWords]);
+  }, [editor, cachedMarkdownWords, plainText]);
   const reportWordCount = useCallback(() => {
     if (!editor || !onWordCountChange) return;
     cancelSourceWordCount();
@@ -2167,7 +2436,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
   if (!currentNote) return <div className="flex-1 flex items-center justify-center"><SpinnerIcon className="w-6 h-6 animate-spin" /></div>;
 
   // What the FormatBar is about to show; selection updates compare against it.
-  formatStateRef.current = editor ? formatBarStateKey(editor) : null;
+  formatStateRef.current = editor ? formatBarStateKey(editor, toolbarLayout, toolbarStateRef.current) : null;
 
   return (
     <div className="flex-1 flex flex-col bg-bg overflow-hidden">
@@ -2176,7 +2445,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
         data-editor-header
         className="h-8 shrink-0 flex items-center gap-px px-3"
       >
-        <ApplicationMenu active={active} />
+        <ApplicationMenu active={active} plainText={plainText} getState={currentMenuState} />
         {hasExternalChanges ? (
           <Tooltip content="External changes detected; revert to the saved file">
             <button
@@ -2202,61 +2471,63 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
         )}
       </div>
 
-      {/* Format Bar – transition only after initial mount to avoid height animation on note load */}
-      <div
-        data-format-bar
-        className={`${sourceMode ? "opacity-0 max-h-0 overflow-hidden pointer-events-none" : "opacity-100 max-h-20"} ${hasTransitioned ? `transition-all duration-400 ${needsSidebarDelay ? "delay-200" : ""}` : ""}`}
-      >
+      {/* The toolbar: Markdown documents only. */}
+      <div data-format-bar hidden={plainText}>
         <FormatBar
           editor={editor}
-          onAddLink={handleAddLink}
-          onAddImage={handleAddImage}
-          onFind={openEditorSearch}
+          context={toolbarContext}
+          state={toolbarStateRef.current}
+          onCustomize={() => onApplicationCommand?.('customize-toolbar')}
         />
       </div>
 
+      {searchOpen && (
+        <SearchToolbar
+          inputRef={searchInputRef}
+          query={searchQuery}
+          onChange={handleSearchChange}
+          onNext={goToNextMatch}
+          onPrevious={goToPreviousMatch}
+          onClose={() => {
+            setSearchOpen(false);
+            setSearchQuery("");
+            setReplaceQuery("");
+            setIsReplaceOpen(false);
+            setSearchMatches([]);
+            setCurrentMatchIndex(0);
+            // Clear the highlights and refocus editor
+            if (editor) {
+              updateSearchHighlights([], 0, editor);
+              if (sourceModeRef.current) scrollContainerRef.current?.querySelector('textarea')?.focus({ preventScroll: true });
+              else editor.commands.focus();
+            }
+          }}
+          currentMatch={
+            searchMatches.length === 0 ? 0 : currentMatchIndex + 1
+          }
+          totalMatches={searchMatches.length}
+          moreMatches={moreMatches}
+          matchCase={matchCase}
+          onMatchCase={setMatchCase}
+          wholeWord={wholeWord}
+          onWholeWord={setWholeWord}
+          replaceQuery={replaceQuery}
+          onReplaceChange={setReplaceQuery}
+          onReplace={() => replaceCurrent(replaceQuery)}
+          onReplaceAll={() => replaceAll(replaceQuery)}
+          isReplaceOpen={isReplaceOpen}
+          onToggleReplace={() => setIsReplaceOpen(!isReplaceOpen)}
+        />
+      )}
+
+      <div className="flex-1 flex min-h-0">
+      {showOutline && (
+        <Outline entries={outline} current={outlineCurrent} onGo={goToHeading} onClose={() => setOutlineOpen(false)} />
+      )}
       {/* Editor content area with resize handles overlay */}
-      <div data-editor-content-area className="flex-1 relative overflow-hidden">
+      <div data-editor-content-area className="flex-1 min-w-0 relative overflow-hidden">
         {!sourceMode && (
           <EditorWidthHandles containerRef={scrollContainerRef} />
-        )}
-        {searchOpen && (
-          <div className="absolute top-2 right-2 z-20 pointer-events-none flex justify-end">
-            <div className="pointer-events-auto">
-              <SearchToolbar
-                inputRef={searchInputRef}
-                query={searchQuery}
-                onChange={handleSearchChange}
-                onNext={goToNextMatch}
-                onPrevious={goToPreviousMatch}
-                onClose={() => {
-                  setSearchOpen(false);
-                  setSearchQuery("");
-                  setReplaceQuery("");
-                  setIsReplaceOpen(false);
-                  setSearchMatches([]);
-                  setCurrentMatchIndex(0);
-                  // Clear the highlights and refocus editor
-                  if (editor) {
-                    updateSearchHighlights([], 0, editor);
-                    if (sourceModeRef.current) scrollContainerRef.current?.querySelector('textarea')?.focus({ preventScroll: true });
-                    else editor.commands.focus();
-                  }
-                }}
-                currentMatch={
-                  searchMatches.length === 0 ? 0 : currentMatchIndex + 1
-                }
-                totalMatches={searchMatches.length}
-                moreMatches={moreMatches}
-                replaceQuery={replaceQuery}
-                onReplaceChange={setReplaceQuery}
-                onReplace={() => replaceCurrent(replaceQuery)}
-                onReplaceAll={() => replaceAll(replaceQuery)}
-                isReplaceOpen={isReplaceOpen}
-                onToggleReplace={() => setIsReplaceOpen(!isReplaceOpen)}
-              />
-            </div>
-          </div>
         )}
         <div
           data-editor-scroll
@@ -2270,24 +2541,50 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
               <textarea
                 value={sourceContent}
                 onChange={handleSourceInput}
-                aria-label="Markdown source"
+                onKeyDown={(event) => {
+                  // Markdown Source: Ctrl+B and Ctrl+I put the Markdown marks around the selection.
+                  if (!plainText && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && (event.key === "b" || event.key === "i")) {
+                    event.preventDefault();
+                    wrapSourceSelection(event.key === "b" ? "**" : "*");
+                    return;
+                  }
+                  // Tab types a tab; it does not carry the caret out of the
+                  // text to the next button. (Shift+Tab stays put.)
+                  if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) return;
+                  event.preventDefault();
+                  if (event.shiftKey) return;
+                  const textarea = event.currentTarget;
+                  programmaticInputRef.current = true;
+                  try {
+                    if (!document.execCommand("insertText", false, "\t")) {
+                      textarea.setRangeText("\t", textarea.selectionStart, textarea.selectionEnd, "end");
+                      handleSourceChange(textarea.value);
+                    }
+                  } finally {
+                    programmaticInputRef.current = false;
+                  }
+                }}
+                aria-label={plainText ? "Plain text" : "Markdown source"}
                 onContextMenu={() => showContextMenu()}
                 wrap="soft"
                 dir={sourceDirection}
-                className="w-full h-full bg-transparent text-text focus:outline-none resize-none px-6 pt-8 pb-24 mx-auto block"
+                className="w-full h-full bg-transparent text-text focus:outline-none resize-none px-6 pt-4 pb-24 mx-auto block"
                 style={{
                   maxWidth: "var(--editor-max-width, 48rem)",
-                  fontFamily:
-                    "ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Monaco, 'Courier New', monospace",
-                  fontSize: "var(--editor-source-font-size)",
-                  lineHeight: "var(--editor-line-height)",
+                  fontFamily: plainText ? "var(--plain-text-font-family)" : ibmPlexMonoFamily,
+                  fontSize: plainText ? "var(--plain-text-font-size)" : "var(--editor-source-font-size)",
+                  lineHeight: plainText ? "var(--plain-text-line-height)" : "var(--editor-line-height)",
+                  fontWeight: plainText ? "var(--plain-text-weight)" : undefined,
                   tabSize: 2,
                   whiteSpace: 'pre-wrap',
                   overflowWrap: 'anywhere',
                   overflowX: 'hidden',
+                  // Keep the restored scroll offset when the bundled font loads.
+                  overflowAnchor: 'none',
                 }}
-                spellCheck={false}
+                spellCheck={plainText}
               />
+              {plainText && <pre className="plain-text-print">{sourceContent}</pre>}
             </div>
           )}
           {/* The formatted editor stays mounted (hidden) while the source view
@@ -2296,6 +2593,17 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
           <div
             className="h-full"
             hidden={sourceMode}
+            onKeyDown={(event) => {
+              // Tab moves a list item in or out, steps through table cells
+              // and indents code; the editor has dealt with it by now if it
+              // was one of those. Anywhere else Tab has nothing to do, and it
+              // must not carry the caret out of the text to the next button
+              // (through 1.6.1 it landed on the zoom button in the status bar,
+              // where the next Space opened Settings).
+              if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+              if ((event.target as HTMLElement).closest("input, select, textarea, button")) return;
+              event.preventDefault();
+            }}
             onContextMenu={(e) => {
               // Do not prevent the default: the desktop shell shows the menu from
               // the browser's own context-menu request, which carries the
@@ -2312,6 +2620,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
             <EditorContent editor={editor} className="h-full text-text" />
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

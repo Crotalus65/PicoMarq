@@ -19,16 +19,18 @@ function contextMenuTemplate(params, extras, actions) {
     for (const suggestion of suggestions) template.push({ label: suggestion, click: () => actions.replaceMisspelling(suggestion) });
     if (!suggestions.length) template.push({ label: 'No spelling suggestions', enabled: false });
     // This document only, until it is closed; the dictionary is for good.
-    template.push({ label: 'Ignore All', click: () => actions.ignoreAll(misspelled) });
+    if (!actions.plainText) template.push({ label: 'Ignore All', click: () => actions.ignoreAll(misspelled) });
     template.push({ label: 'Add to Dictionary', click: () => actions.addToDictionary(misspelled) });
     template.push({ type: 'separator' });
   }
   const flags = params.editFlags || {};
   // The accelerators are shown as hints; the editor binds the keys itself.
-  template.push(
+  if (!actions.plainText) template.push(
     { label: 'Bold', accelerator: 'CmdOrCtrl+B', registerAccelerator: false, click: () => actions.command('bold') },
     { label: 'Italic', accelerator: 'CmdOrCtrl+I', registerAccelerator: false, click: () => actions.command('italic') },
     { type: 'separator' },
+  );
+  template.push(
     { role: 'cut', enabled: flags.canCut !== false },
     { role: 'copy', enabled: flags.canCopy !== false },
     { role: 'paste' },

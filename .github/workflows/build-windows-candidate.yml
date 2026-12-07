@@ -1,0 +1,25 @@
+name: Build Windows candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run build
+      - run: npm test
+      - run: node scripts/package-windows.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PicoMarQ-Windows-x64-1.7.0
+          path: release/PicoMarQ-Windows-x64-1.7.0.zip
+          if-no-files-found: error

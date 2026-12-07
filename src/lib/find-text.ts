@@ -1,9 +1,11 @@
 // What Find looks for.
 //
-// Capital and small letters count as the same. And what the keyboard gives
+// Capital and small letters count as the same unless Match case is on, and
+// with Whole word a match is not part of a longer word. What the keyboard gives
 // finds what Smart Typography makes of it: a straight apostrophe or
 // quotation mark also finds the curly ones, two hyphens also find an em
-// dash, three periods also find an ellipsis. It works one way only: a curly
+// dash (and the en dash they become between numbers), three periods also
+// find an ellipsis. It works one way only: a curly
 // quote, an em dash or an ellipsis in the Find box (pasted there) finds
 // itself and nothing else, so an exact search stays possible, and an em dash
 // never matches the hyphens of a table line or of code.
@@ -19,9 +21,34 @@ export interface Found {
 
 const SYNTAX = /[\\^$.*+?()[\]{}|]/g;
 
+export interface FindOptions {
+  /** Capital and small letters must be as in the query. */
+  matchCase?: boolean;
+  /** The match must not be part of a longer word. */
+  wholeWord?: boolean;
+}
+
+// What makes up a word: letters (with their accents), digits and the underscore.
+const WORD_CHARACTER = "[\\p{L}\\p{M}\\p{N}_]";
+const IS_WORD_CHARACTER = /^[\p{L}\p{M}\p{N}_]$/u;
+
+// The pattern for the query's own text, with the options applied. A word
+// boundary is asked for only at an end of the query that is itself part of
+// a word: "(x)" as a whole word is still found in "f(x)".
+function withOptions(source: string, query: string, { matchCase = false, wholeWord = false }: FindOptions): RegExp {
+  if (wholeWord) {
+    const characters = Array.from(query);
+    const before = IS_WORD_CHARACTER.test(characters[0]) ? `(?<!${WORD_CHARACTER})` : "";
+    const after = IS_WORD_CHARACTER.test(characters[characters.length - 1]) ? `(?!${WORD_CHARACTER})` : "";
+    source = `${before}(?:${source})${after}`;
+  }
+  return new RegExp(source, matchCase ? "gu" : "giu");
+}
+
 /** The pattern for a Find query, or null for an empty query. */
-export function findPattern(query: string): RegExp | null {
+export function findPattern(query: string, punctuation: "typographic" | "literal" = "typographic", options: FindOptions = {}): RegExp | null {
   if (!query) return null;
+  if (punctuation === "literal") return withOptions(query.replace(SYNTAX, "\\$&"), query, options);
   let source = "";
   for (let i = 0; i < query.length;) {
     const ch = query[i];
@@ -34,7 +61,7 @@ export function findPattern(query: string): RegExp | null {
     } else if (ch === "-") {
       let run = 1;
       while (query[i + run] === "-") run++;
-      source += run === 2 ? "(?:--|—)" : "-".repeat(run);
+      source += run === 2 ? "(?:--|—|–)" : "-".repeat(run);
       i += run;
     } else if (ch === ".") {
       let run = 1;
@@ -47,7 +74,7 @@ export function findPattern(query: string): RegExp | null {
       i += character.length;
     }
   }
-  return new RegExp(source, "giu");
+  return withOptions(source, query, options);
 }
 
 /**

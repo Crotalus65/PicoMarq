@@ -11856,5 +11856,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-
-
+IBM Plex Mono 2.5.0 (complete WOFF2 fonts from @ibm/plex-mono)
+Copyright © 2017 IBM Corp. SIL Open Font License 1.1.
+Source: https://github.com/IBM/plex
+The full license accompanies the application in resources/app/dist/licenses/IBM-Plex-Mono.txt
+and the source distribution in public/licenses/IBM-Plex-Mono.txt.

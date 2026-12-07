@@ -302,7 +302,7 @@ async function main() {
   await expectCount(33, null, 'caret again');
   // Find selects its match in the source view.
   await dispatch('find');
-  await page.getByPlaceholder('Find in note...').fill('sleepy old');
+  await page.getByPlaceholder('Find…').fill('sleepy old');
   await page.waitForFunction(active => { const el = document.querySelector(`${active} textarea`); return el.value.slice(el.selectionStart, el.selectionEnd) === 'sleepy old'; }, active);
   await expectCount(33, 2, 'the match that Find selected');
   await page.getByRole('button', { name: 'Close (Esc)', exact: true }).click();

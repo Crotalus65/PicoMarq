@@ -210,10 +210,10 @@ Third paragraph: a wierd word.
   await select('plain', 0);
   await app.command('recheck-spelling');
   await app.command('find');
-  await app.page.getByPlaceholder('Find in note...').waitFor();
+  await app.page.getByPlaceholder('Find…').waitFor();
   await pause(1800);
   assert.deepEqual(app.byWord(await app.marks(['mispelled', 'wierd'])), { mispelled: ['plain'], wierd: ['plain'] }, 'The visit to the Find box did not cut the recheck short');
-  await app.page.getByPlaceholder('Find in note...').press('Escape');
+  await app.page.getByPlaceholder('Find…').press('Escape');
   await inEditor();
   await key('ArrowRight');
   await app.expectMarks(red(shortWords), 'A recheck cut short by the Find box', 3500);

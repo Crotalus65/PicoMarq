@@ -1,11 +1,13 @@
 """Browser-only regression test for PicoMarQ theme/quote display.
 
 Usage: python tests/colors-browser-smoke.py
-Requires Python's playwright package and /usr/bin/chromium.
+Requires Python's playwright package and /usr/bin/chromium (or the browser
+named by CHROMIUM_EXECUTABLE).
 Loads bundled CSS/JS into an isolated about:blank document with an in-memory
 localStorage shim. Does not exercise Electron or filesystem saves.
 """
 from pathlib import Path
+import os
 import re
 from playwright.sync_api import sync_playwright
 
@@ -16,7 +18,7 @@ CSS = (ROOT / 'dist/assets' / re.search(r'href="\./assets/([^"\s]+\.css)"', HTML
 JS = (ROOT / 'dist/assets' / re.search(r'src="\./assets/([^"\s]+\.js)"', HTML).group(1)).read_text()
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium", args=["--no-sandbox", "--disable-gpu"])
+    browser = p.chromium.launch(headless=True, executable_path=os.environ.get("CHROMIUM_EXECUTABLE", "/usr/bin/chromium"), args=["--no-sandbox", "--disable-gpu"])
     page = browser.new_page(viewport={"width": 1300, "height": 1100})
     errors = []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
@@ -34,6 +36,11 @@ with sync_playwright() as p:
     page.add_style_tag(content=CSS)
     page.add_script_tag(content=JS, type='module')
     editor = page.locator('.tiptap').first
+
+    def open_settings():
+        # 1.7.0: the percentage in the status bar is a zoom list now, so Settings opens from the keyboard.
+        page.keyboard.press('Control+,')
+        page.get_by_role('button', name='Back to document').wait_for(timeout=10000)
     editor.locator('blockquote').wait_for(timeout=15000)
 
     # Light defaults: all distinct formatted elements are truly black.
@@ -51,8 +58,8 @@ with sync_playwright() as p:
     print('PASS: quote is roman, explicit emphasis italic, marks absent, gray rule retained')
 
     # Settings only: choose a heading color, and an italic color.
-    page.locator('button[title^="Settings"]').click()
-    page.get_by_text('Customize colors', exact=True).click()
+    open_settings()
+    page.get_by_text(re.compile(r'^Customize colors \((Light|Dark)\)$')).click()
     assert page.get_by_text('Surfaces', exact=True).count() == 1
     assert page.get_by_text('Text', exact=True).count() == 1
     assert page.get_by_text('UI', exact=True).count() == 1
@@ -77,7 +84,7 @@ with sync_playwright() as p:
     assert page.locator('.tiptap').first.evaluate('(el)=>el.innerText.includes("Quoted italic and bold.")')
 
     # Dark mode defaults independently, independent light preferences preserved.
-    page.locator('button[title^="Settings"]').click()
+    open_settings()
     page.get_by_role('button', name='Dark', exact=True).click()
     page.get_by_role('button', name='Back to document').click()
     assert editor.locator('h1').evaluate('(el)=>getComputedStyle(el).color') == 'rgb(255, 255, 255)'
@@ -89,15 +96,15 @@ with sync_playwright() as p:
     assert page.evaluate('JSON.parse(localStorage.getItem("scratch-settings")).customColorsLight["heading-2"]') == '#aa1122'
 
     # Override a different color in dark mode; neither theme overwrites the other.
-    page.locator('button[title^="Settings"]').click()
-    page.get_by_text('Customize colors', exact=True).click()
+    open_settings()
+    page.get_by_text(re.compile(r'^Customize colors \((Light|Dark)\)$')).click()
     dark_row = page.get_by_text('Heading 1', exact=True).locator('..')
     dark_row.get_by_role('button', name='Pick color').click()
     dark_row.locator('input[type=text]').fill('C63344')
     dark_row.get_by_role('button', name='Pick color').click()
     page.get_by_role('button', name='Back to document').click()
     assert editor.locator('h1').evaluate('(el)=>getComputedStyle(el).color') == 'rgb(198, 51, 68)'
-    page.locator('button[title^="Settings"]').click()
+    open_settings()
     page.get_by_role('button', name='Light', exact=True).click()
     page.get_by_role('button', name='Back to document').click()
     assert editor.locator('h1').evaluate('(el)=>getComputedStyle(el).color') == 'rgb(0, 0, 0)'

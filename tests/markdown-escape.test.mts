@@ -116,3 +116,16 @@ test('random prose round-trips through marked', () => {
   }
   assert.ok(checked > 3000, `only ${checked} samples checked`);
 });
+
+test('footnotes and Pandoc citations are written as they are', () => {
+  assert.equal(escapeMarkdownText('A claim.[^1] Another.[^note-2]'), 'A claim.[^1] Another.[^note-2]');
+  assert.equal(escapeMarkdownText('[^1]: Ibid.', { lineStart: true }), '[^1]: Ibid.');
+  assert.equal(escapeMarkdownText('shown [@smith2020, p. 12; @jones1999] and [-@mills1959], [see @doe99, ch. 1]'),
+    'shown [@smith2020, p. 12; @jones1999] and [-@mills1959], [see @doe99, ch. 1]');
+  // Not a footnote, not a citation: escaped as any bracket is.
+  assert.equal(escapeMarkdownText('[sic], [^ not one], [write to me@example.org], [^]'), '\\[sic\\], \\[^ not one\\], \\[write to me@example.org\\], \\[^\\]');
+  // A footnote followed by a parenthesis must not come back as a link.
+  assert.equal(escapeMarkdownText('see [^1](above)'), 'see [^1]\\(above)');
+  assert.equal(readBack(escapeMarkdownText('see [^1](above) and [@a](b)')), 'see [^1](above) and [@a](b)');
+  assert.equal(readBack(escapeMarkdownText('A claim.[^1] As [@smith2020, p. 12] shows.')), 'A claim.[^1] As [@smith2020, p. 12] shows.');
+});

@@ -10,6 +10,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { buildPlainTextIcon } = require('./plain-text-icon.cjs');
 
 const RED = '#870121';
 const SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256];
@@ -98,6 +99,7 @@ async function main() {
     const largest = images[images.length - 1].png;
     await fs.writeFile(path.join(root, 'assets/app-icon.png'), largest);
     await fs.writeFile(path.join(root, 'app-icon.png'), largest);
+    await buildPlainTextIcon(root);
     console.log(`Built app.ico (${SIZES.join(', ')} px), assets/app-icon.svg and the PNG copies.`);
   } finally {
     await browser.close();

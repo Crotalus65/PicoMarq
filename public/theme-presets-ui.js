@@ -14,9 +14,9 @@
     section.id = SECTION_ID;
     section.setAttribute('aria-label', 'Saved Themes');
     section.innerHTML = `
-      <h2 class="text-xl font-medium mb-3">Saved Themes</h2>
+      <h3 class="text-sm font-medium mb-2">Saved Themes</h3>
       <div class="rounded-[10px] border border-border p-4 space-y-3">
-        <p class="text-xs text-text-muted">Save Theme and Load Theme use JSON files. By default, files are stored in the Themes folder beside PicoMarQ.exe. Restore Default Theme returns colors, typography, and User Interface settings to their defaults.</p>
+        <p class="text-xs text-text-muted">A theme is the whole look: Light or Dark, the colors of both, Typography, and Layout’s page width, text zoom and icon size. Save Theme writes it to a file and Load Theme reads one; the files are kept in the Themes folder beside PicoMarQ.exe unless you choose another place. Restore Default Theme goes back to PicoMarQ’s own look.</p>
         <div class="flex flex-wrap gap-2">
           <button type="button" data-theme-action="save" class="inline-flex items-center justify-center whitespace-nowrap font-medium cursor-pointer transition-colors h-9 px-4 bg-accent text-text-inverse hover:bg-accent/90 rounded-md">Save Theme…</button>
           <button type="button" data-theme-action="load" class="inline-flex items-center justify-center whitespace-nowrap font-medium cursor-pointer transition-colors h-9 px-4 border border-border bg-transparent hover:bg-bg-muted text-text rounded-md">Load Theme…</button>
@@ -45,7 +45,7 @@
             const name = String(result.path || '').split(/[\\/]/).pop();
             status.textContent = action === 'restore'
               ? 'Restored the default theme.'
-              : `${action === 'load' ? 'Loaded' : 'Saved'} theme: ${name}${result.fontFallback ? '. Font not installed; using Sans.' : ''}`;
+              : `${action === 'load' ? 'Loaded' : 'Saved'} theme: ${name}${result.fontFallback ? '. An installed font was unavailable. Using the default for that document type.' : ''}`;
             status.style.color = 'var(--color-text-muted)';
             status.hidden = false;
           }
@@ -63,22 +63,11 @@
 
   function attach() {
     if (document.getElementById(SECTION_ID)) return;
-    const headings = document.querySelectorAll('h2');
-    let startup = null;
-    let interfaceSection = null;
-    for (const heading of headings) {
-      if (heading.textContent.trim() === 'Startup') startup = heading.closest('section');
-      if (heading.textContent.trim() === 'User Interface') interfaceSection = heading.closest('section');
-    }
-    // Only enhance the actual Appearance screen, not unrelated content.
-    if (!startup || !interfaceSection || startup.parentElement !== interfaceSection.parentElement) return;
-    const wrapper = startup.parentElement;
-    const divider = document.createElement('div');
-    divider.className = 'border-t border-border border-dashed';
-    const existingDivider = startup.previousElementSibling;
-    const insertBefore = existingDivider?.classList.contains('border-dashed') ? existingDivider : startup;
-    wrapper.insertBefore(divider, insertBefore);
-    wrapper.insertBefore(createControls(), insertBefore);
+    // Settings > Appearance leaves a place for these controls (1.7.0; before,
+    // they were a section of their own between User Interface and Startup).
+    const slot = document.querySelector('[data-saved-themes-slot]');
+    if (!slot) return;
+    slot.appendChild(createControls());
   }
   function queueAttach() {
     if (queued) return;

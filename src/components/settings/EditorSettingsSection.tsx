@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes } from "react";
 import { invoke } from "../../lib/desktop";
-import { useTheme, defaultThemeColors } from "../../context/ThemeContext";
+import { useTheme, defaultThemeColors, fontCss } from "../../context/ThemeContext";
 import { Button, IconButton, Input, Select } from "../ui";
 import { ColorPicker } from "../ui/ColorPicker";
 import type {
@@ -8,6 +8,7 @@ import type {
   EditorWidth,
   ThemeColorKey,
   StartupBehavior,
+  PictureInsert,
 } from "../../types/note";
 import { ChevronRightIcon, MinusIcon, PlusIcon } from "../icons";
 import { cn } from "../../lib/utils";
@@ -142,15 +143,104 @@ function NumberBox({ value, min, max, wholeNumbers = false, onCommit, ...props }
   );
 }
 
-export function AppearanceSettingsSection() {
+function TypographyPanel({ mode, initiallyOpen, systemFonts }: {
+  mode: "markdown" | "text";
+  initiallyOpen: boolean;
+  systemFonts: string[];
+}) {
+  const [expanded, setExpanded] = useState(initiallyOpen);
+  const {
+    editorFontSettings, updateEditorFont, resetEditorFontSettings,
+    plainTextFontSettings, updatePlainTextFont, resetPlainTextFontSettings,
+  } = useTheme();
+  const plain = mode === "text";
+  const title = plain ? "Plain Text" : "Markdown";
+  const font = plain ? plainTextFontSettings : editorFontSettings;
+  const updateFont = plain ? updatePlainTextFont : updateEditorFont;
+  const weight = plain ? plainTextFontSettings.textWeight : editorFontSettings.boldWeight;
+  const fontValue = font.baseFontFamily === "system-font" ? `font:${font.systemFontFamily}` : font.baseFontFamily;
+  // Keep the original Markdown control IDs for keyboard and accessibility tools.
+  const prefix = plain ? "plain-text-" : "";
+  const weightOptions = plain
+    ? [{ value: 400, label: "Regular" }, ...boldWeightOptions]
+    : boldWeightOptions.filter(option => !(font.baseFontFamily === "monospace" && option.excludeForMonospace));
+
+  function chooseFont(value: string) {
+    if (value.startsWith("font:")) {
+      updateFont({ baseFontFamily: "system-font", systemFontFamily: value.slice(5) });
+    } else if (!plain && value === "monospace" && weight === 500) {
+      updateEditorFont({ baseFontFamily: "monospace", systemFontFamily: "", boldWeight: 600 });
+    } else {
+      updateFont({ baseFontFamily: value as FontFamily, systemFontFamily: "" });
+    }
+  }
+
+  return (
+    <div className="rounded-[10px] border border-border" data-typography={mode}>
+      <h3>
+        <button type="button" className="w-full flex items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-text"
+          aria-expanded={expanded} aria-controls={`${mode}-typography-controls`} onClick={() => setExpanded(!expanded)}>
+          <ChevronRightIcon className={cn("w-4 h-4 stroke-2", expanded && "rotate-90")} />
+          {title}
+        </button>
+      </h3>
+      <div id={`${mode}-typography-controls`} hidden={!expanded}>
+        {expanded && <div className="border-t border-border px-4 py-3 space-y-2">
+          <div className="flex items-center justify-between gap-4">
+            <label htmlFor={prefix + "font-family"} className="text-sm font-medium">Font</label>
+            <Select id={prefix + "font-family"} value={fontValue} onChange={e => chooseFont(e.target.value)} className="w-64 max-w-[70%]">
+              <optgroup label="Defaults">{fontFamilyOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>
+              <optgroup label="Included with PicoMarQ"><option value="ibm-plex-mono">IBM Plex Mono</option></optgroup>
+              <optgroup label="Installed system fonts">
+                {font.baseFontFamily === "system-font" && font.systemFontFamily && !systemFonts.includes(font.systemFontFamily) && (
+                  <option value={fontValue}>{font.systemFontFamily} (unavailable)</option>
+                )}
+                {systemFonts.map(name => <option key={name} value={`font:${name}`}>{name}</option>)}
+              </optgroup>
+            </Select>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor={prefix + "font-size"} className="text-sm font-medium">Font size (px)</label>
+            <NumberBox id={prefix + "font-size"} min={12} max={24} value={font.baseFontSize}
+              onCommit={baseFontSize => updateFont({ baseFontSize })} className="w-40 h-9 text-center" />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor={prefix + "line-height"} className="text-sm font-medium">Line spacing</label>
+            <NumberBox id={prefix + "line-height"} min={1} max={2.5} step={0.1} value={font.lineHeight}
+              onCommit={lineHeight => updateFont({ lineHeight })} className="w-40 h-9 text-center" />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor={prefix + "weight"} className="text-sm font-medium">{plain ? "Text weight" : "Bold weight"}</label>
+            <Select id={prefix + "weight"} value={weight} className="w-40" onChange={e => {
+              const value = Number(e.target.value);
+              if (plain) updatePlainTextFont({ textWeight: value });
+              else updateEditorFont({ boldWeight: value });
+            }}>
+              {weightOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </Select>
+          </div>
+          <div role="group" aria-label={title + " preview"} className="rounded-md border border-border bg-bg px-3 py-2 text-text"
+            style={{ fontFamily: fontCss(font), fontSize: font.baseFontSize, lineHeight: font.lineHeight, fontWeight: plain ? weight : 400 }}>
+            {plain ? <p>The rain stopped just before dawn.<br />By noon the paper was dry.</p> : <>
+              <h4 style={{ fontSize: "1.125em", fontWeight: weight, color: "var(--color-heading-4)" }}>Chapter notes</h4>
+              <p>The first draft begins with a <strong style={{ fontWeight: weight, color: "var(--color-bold)" }}>question</strong>.</p>
+            </>}
+          </div>
+          <div className="flex justify-end">
+            <Button variant="ghost" size="sm" onClick={plain ? resetPlainTextFontSettings : resetEditorFontSettings}>Reset to defaults</Button>
+          </div>
+        </div>}
+      </div>
+    </div>
+  );
+}
+
+export function AppearanceSettingsSection({ plainText }: { plainText: boolean }) {
   const {
     startupBehavior,
     setStartupBehavior,
     resolvedTheme,
     setTheme,
-    editorFontSettings,
-    setEditorFontSetting,
-    resetEditorFontSettings,
     editorWidth,
     setEditorWidth,
     interfaceZoom,
@@ -160,6 +250,10 @@ export function AppearanceSettingsSection() {
     resetInterfaceSettings,
     smartTypography,
     setSmartTypography,
+    pictureInsert,
+    setPictureInsert,
+    printPageNumbers,
+    setPrintPageNumbers,
     customEditorWidthPx,
     setCustomEditorWidthPx,
     customColorsLight,
@@ -183,53 +277,17 @@ export function AppearanceSettingsSection() {
   }
   useEffect(() => { void loadFonts(); }, []);
 
-  // Validated numeric change handler
-  const handleNumericChange = (
-    field: "baseFontSize" | "lineHeight",
-    value: string,
-    min: number,
-    max: number,
-  ) => {
-    const parsed = parseFloat(value);
-    if (!Number.isFinite(parsed)) return;
-    const clamped = Math.min(Math.max(parsed, min), max);
-    setEditorFontSetting(field, clamped);
-  };
-
-  // Check if settings differ from defaults
-  const hasCustomFonts =
-    editorFontSettings.baseFontFamily !== "system-sans" ||
-    editorFontSettings.systemFontFamily !== "" ||
-    editorFontSettings.baseFontSize !== 15 ||
-    editorFontSettings.boldWeight !== 600 ||
-    editorFontSettings.lineHeight !== 1.6 ||
-    !smartTypography;
   const hasCustomInterface =
     editorWidth !== "full" ||
     Math.round(interfaceZoom * 100) !== 100 ||
     toolbarIconScale !== 1;
 
-  // Filter weight options based on font family
-  const isMonospace = editorFontSettings.baseFontFamily === "monospace";
-  const availableWeightOptions = boldWeightOptions.filter(
-    (opt) => !isMonospace || !opt.excludeForMonospace,
-  );
-
-  // Handle font family change - bump up weight if needed
-  const handleFontFamilyChange = (newFamily: FontFamily) => {
-    setEditorFontSetting("baseFontFamily", newFamily);
-    // If switching to monospace and current weight is medium, bump to semibold
-    if (newFamily === "monospace" && editorFontSettings.boldWeight === 500) {
-      setEditorFontSetting("boldWeight", 600);
-    }
-  };
-
   return (
     <div className="space-y-8 py-8">
-      {/* Theme Section */}
-      <section className="pb-2">
-        <h2 className="text-xl font-medium mb-3">Theme</h2>
-        <div className="flex gap-2 p-1 rounded-[10px] border border-border">
+      {/* Appearance: Light or Dark, the colors of each, and saved themes. */}
+      <section className="pb-2" aria-labelledby="appearance-heading">
+        <h2 id="appearance-heading" className="text-xl font-medium mb-3">Appearance</h2>
+        <div className="flex gap-2 p-1 rounded-[10px] border border-border" role="group" aria-label="Light or Dark">
           {(["light", "dark"] as const).map((mode) => (
             <Button
               key={mode}
@@ -237,6 +295,7 @@ export function AppearanceSettingsSection() {
               variant={resolvedTheme === mode ? "primary" : "ghost"}
               size="md"
               className="flex-1"
+              aria-pressed={resolvedTheme === mode}
             >
               {mode.charAt(0).toUpperCase() + mode.slice(1)}
             </Button>
@@ -244,7 +303,7 @@ export function AppearanceSettingsSection() {
         </div>
         {/* Customize Colors (for the mode in use) */}
         <ColorsExpandable
-          label="Customize colors"
+          label={`Customize colors (${resolvedTheme === "dark" ? "Dark" : "Light"})`}
           mode={resolvedTheme}
           customColors={
             resolvedTheme === "dark" ? customColorsDark : customColorsLight
@@ -254,115 +313,33 @@ export function AppearanceSettingsSection() {
           resetAllCustomColors={resetAllCustomColors}
           className="mt-4"
         />
+        {/* Save Theme, Load Theme and Restore Default Theme are put here by public/theme-presets-ui.js. */}
+        <div data-saved-themes-slot className="mt-5" />
       </section>
 
       {/* Divider */}
       <div className="border-t border-border border-dashed" />
 
-      {/* Typography Section */}
-      <section>
-        <div className="flex items-baseline justify-between mb-3">
-          <h2 className="text-xl font-medium">Typography</h2>
-          {hasCustomFonts && (
-            <Button onClick={resetEditorFontSettings} variant="ghost" size="sm">
-              Reset to defaults
-            </Button>
-          )}
+      <section aria-labelledby="typography-heading">
+        <h2 id="typography-heading" className="text-xl font-medium mb-3">Typography</h2>
+        <p className="text-xs text-text-muted mb-3">Font, size, line spacing and weight, set separately for Markdown documents and for plain text files.</p>
+        <div className="space-y-2">
+          <TypographyPanel mode="markdown" initiallyOpen={!plainText} systemFonts={systemFonts} />
+          <TypographyPanel mode="text" initiallyOpen={plainText} systemFonts={systemFonts} />
         </div>
-
-        <div className="rounded-[10px] border border-border pl-4 py-3 pr-3 space-y-2">
-          <div className="flex items-center justify-between gap-4">
-            <label htmlFor="font-family" className="text-sm text-text font-medium">Font</label>
-            <Select id="font-family" aria-label="Font" value={editorFontSettings.baseFontFamily === 'system-font' ? `font:${editorFontSettings.systemFontFamily}` : editorFontSettings.baseFontFamily}
-              onChange={e => {
-                if (e.target.value.startsWith('font:')) {
-                  setEditorFontSetting('systemFontFamily', e.target.value.slice(5));
-                  setEditorFontSetting('baseFontFamily', 'system-font');
-                } else handleFontFamilyChange(e.target.value as FontFamily);
-              }} className="w-64 max-w-[70%]">
-              <optgroup label="Defaults">{fontFamilyOptions.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}</optgroup>
-              <optgroup label="Installed system fonts">
-                {editorFontSettings.systemFontFamily && !systemFonts.includes(editorFontSettings.systemFontFamily) && <option value={`font:${editorFontSettings.systemFontFamily}`}>{editorFontSettings.systemFontFamily} (unavailable)</option>}
-                {systemFonts.map(name => <option key={name} value={`font:${name}`}>{name}</option>)}
-              </optgroup>
-            </Select>
-          </div>
-          <div className="flex items-center justify-between gap-3 text-xs text-text-muted">
-            <span>{fontError || (fontsLoading ? 'Reading installed fonts…' : `${systemFonts.length} installed font families`)}</span>
-            <Button size="sm" variant="ghost" onClick={() => loadFonts(true)}>Refresh fonts</Button>
-          </div>
-
-          {/* Base Font Size */}
-          <div className="flex items-center justify-between">
-            <label htmlFor="font-size" className="text-sm text-text font-medium">Point Size (12-24)</label>
-            <div className="relative w-40">
-              <NumberBox
-                id="font-size"
-                min={12}
-                max={24}
-                value={editorFontSettings.baseFontSize}
-                onCommit={(size) => setEditorFontSetting("baseFontSize", size)}
-                className="w-full h-9 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-              />
-            </div>
-          </div>
-
-          {/* Bold Weight */}
-          <div className="flex items-center justify-between">
-            <label className="text-sm text-text font-medium">Bold Weight</label>
-            <Select
-              value={editorFontSettings.boldWeight}
-              onChange={(e) =>
-                setEditorFontSetting("boldWeight", Number(e.target.value))
-              }
-              className="w-40"
-            >
-              {availableWeightOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          {/* Line Height */}
-          <div className="flex items-center justify-between">
-            <label className="text-sm text-text font-medium">Line Height</label>
-            <div className="relative w-40">
-              <Input
-                type="number"
-                min="1.0"
-                max="2.5"
-                step="0.1"
-                value={editorFontSettings.lineHeight}
-                onChange={(e) =>
-                  handleNumericChange("lineHeight", e.target.value, 1.0, 2.5)
-                }
-                className="w-full h-9 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-              />
-            </div>
-          </div>
-
-          {/* Smart Typography */}
-          <div className="flex items-center justify-between gap-4 pt-1">
-            <div className="min-w-0">
-              <label htmlFor="smart-typography" className="text-sm text-text font-medium">Smart Typography</label>
-              <p className="text-xs text-text-muted mt-0.5">
-                Two hyphens become an em dash, three periods an ellipsis, and straight quotes become curly quotes as you type. Edit &gt; Apply Smart Typography converts an existing document.
-              </p>
-            </div>
-            <Switch id="smart-typography" checked={smartTypography} onChange={setSmartTypography} aria-label="Smart Typography" />
-          </div>
+        <div className="flex items-center justify-between gap-3 mt-2 text-xs text-text-muted">
+          <span role="status">{fontError || (fontsLoading ? "Reading installed fonts…" : `${systemFonts.length} installed font families`)}</span>
+          <Button size="sm" variant="ghost" disabled={fontsLoading} onClick={() => loadFonts(true)}>Refresh fonts</Button>
         </div>
       </section>
 
       {/* Divider */}
       <div className="border-t border-border border-dashed" />
 
-      {/* User Interface Section */}
-      <section>
+      {/* Layout: how wide, how large, and what a printed page carries. */}
+      <section aria-labelledby="layout-heading">
         <div className="flex items-baseline justify-between mb-3">
-          <h2 className="text-xl font-medium">User Interface</h2>
+          <h2 id="layout-heading" className="text-xl font-medium">Layout</h2>
           {hasCustomInterface && (
             <Button onClick={resetInterfaceSettings} variant="ghost" size="sm">
               Reset to defaults
@@ -408,7 +385,7 @@ export function AppearanceSettingsSection() {
             </div>
           )}
 
-          {/* Document Text Zoom */}
+          {/* Document Text Zoom: ten percent a step, like Ctrl+Plus and Ctrl+Minus. */}
           <div className="flex items-center justify-between">
             <label className="text-sm text-text font-medium">
               Text Zoom
@@ -417,9 +394,9 @@ export function AppearanceSettingsSection() {
               <IconButton
                 variant="outline"
                 size="md"
-                onClick={() => setInterfaceZoom((prev) => prev - 0.05)}
+                onClick={() => setInterfaceZoom((prev) => prev - 0.1)}
                 disabled={interfaceZoom <= 0.5}
-                title="Zoom out"
+                title="Zoom Out (Ctrl+Minus)"
               >
                 <MinusIcon className="w-4 h-4" />
               </IconButton>
@@ -429,9 +406,9 @@ export function AppearanceSettingsSection() {
               <IconButton
                 variant="outline"
                 size="md"
-                onClick={() => setInterfaceZoom((prev) => prev + 0.05)}
+                onClick={() => setInterfaceZoom((prev) => prev + 0.1)}
                 disabled={interfaceZoom >= 2}
-                title="Zoom in"
+                title="Zoom In (Ctrl+Plus)"
               >
                 <PlusIcon className="w-4 h-4" />
               </IconButton>
@@ -445,14 +422,49 @@ export function AppearanceSettingsSection() {
               <option value="2">200%</option>
             </Select>
           </div>
+          <div className="flex items-center justify-between gap-4 pt-1">
+            <div>
+              <label htmlFor="print-page-numbers" className="text-sm text-text font-medium">Page numbers on printouts</label>
+              <p id="print-page-numbers-hint" className="text-xs text-text-muted mt-0.5">A number at the foot of each printed page.</p>
+            </div>
+            <Switch id="print-page-numbers" aria-label="Page numbers on printouts" aria-describedby="print-page-numbers-hint" checked={printPageNumbers} onChange={setPrintPageNumbers} />
+          </div>
         </div>
 
       </section>
 
       <div className="border-t border-border border-dashed" />
 
-      <section>
-        <h2 className="text-xl font-medium mb-3">Startup</h2>
+      {/* Writing: what PicoMarQ does with what you type and add. */}
+      <section aria-labelledby="writing-heading">
+        <h2 id="writing-heading" className="text-xl font-medium mb-3">Writing</h2>
+        <div className="rounded-[10px] border border-border p-4 space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <label htmlFor="smart-typography" className="text-sm text-text font-medium">Smart Typography</label>
+              <p id="smart-typography-hint" className="text-xs text-text-muted mt-0.5">In Markdown documents, changes the characters you type: straight quotes become curly, two hyphens become a dash, and three periods become an ellipsis. Text files keep what you type.</p>
+            </div>
+            <Switch id="smart-typography" aria-label="Smart Typography" aria-describedby="smart-typography-hint" checked={smartTypography} onChange={setSmartTypography} />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border border-dashed pt-4">
+            <div className="min-w-0 flex-1 basis-64">
+              <label htmlFor="picture-insert" className="text-sm text-text font-medium">Pictures</label>
+              <p id="picture-insert-hint" className="text-xs text-text-muted mt-0.5">When you add a picture to a Markdown document. A linked picture stays a file of its own, in the “pictures” folder beside the document. An embedded picture is inside the document.</p>
+            </div>
+            <Select id="picture-insert" aria-label="When adding a picture" aria-describedby="picture-insert-hint" value={pictureInsert} onChange={event => setPictureInsert(event.target.value as PictureInsert)} className="w-52 max-w-full">
+              <option value="ask">Ask each time</option>
+              <option value="link">Link the picture</option>
+              <option value="embed">Embed the picture</option>
+            </Select>
+          </div>
+          <SpellingRows />
+        </div>
+      </section>
+
+      <div className="border-t border-border border-dashed" />
+
+      <section aria-labelledby="startup-heading">
+        <h2 id="startup-heading" className="text-xl font-medium mb-3">Startup</h2>
         <div className="rounded-[10px] border border-border p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label htmlFor="startup-behavior" className="text-sm text-text font-medium">When PicoMarQ starts</label>
@@ -472,17 +484,13 @@ export function AppearanceSettingsSection() {
           </p>
         </div>
       </section>
-
-      <div className="border-t border-border border-dashed" />
-
-      <SpellingSection />
     </div>
   );
 }
 
 // Words added with Add to Dictionary (right-click a misspelled word) stay in
 // the dictionary until they are cleared here. The desktop shell asks first.
-function SpellingSection() {
+function SpellingRows() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const clearDictionary = async () => {
@@ -500,21 +508,20 @@ function SpellingSection() {
     }
   };
   return (
-    <section>
-      <h2 className="text-xl font-medium mb-3">Spelling</h2>
-      <div className="rounded-[10px] border border-border p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-sm text-text font-medium">Custom Dictionary</span>
-          <Button variant="outline" size="lg" onClick={clearDictionary} disabled={busy} aria-describedby="custom-dictionary-description">
-            Clear Custom Dictionary…
-          </Button>
+    <div className="space-y-3 border-t border-border border-dashed pt-4" role="group" aria-label="Spelling">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="text-sm text-text font-medium">Spelling</span>
+          <p id="custom-dictionary-description" className="text-xs text-text-muted mt-0.5">
+            Clearing removes every word you added with Add to Dictionary, after asking. Those words are marked as misspelled again.
+          </p>
         </div>
-        <p id="custom-dictionary-description" className="text-xs text-text-muted">
-          Removes every word you added with Add to Dictionary, after asking. Those words are marked as misspelled again.
-        </p>
-        {status && <p data-dictionary-status role="status" aria-live="polite" className="text-xs text-text-muted">{status}</p>}
+        <Button variant="outline" size="lg" onClick={clearDictionary} disabled={busy} aria-describedby="custom-dictionary-description">
+          Clear Custom Dictionary…
+        </Button>
       </div>
-    </section>
+      {status && <p data-dictionary-status role="status" aria-live="polite" className="text-xs text-text-muted">{status}</p>}
+    </div>
   );
 }
 
