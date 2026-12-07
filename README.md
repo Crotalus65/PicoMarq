@@ -1,4 +1,4 @@
-# PicoMarQ 1.7.0
+# PicoMarQ 1.7.1
 
 **Website:** https://crotalus65.github.io/PicoMarq/ — what the program is, screenshots, and the download.
 
@@ -68,6 +68,8 @@ On Windows, `build-windows.cmd` installs dependencies, runs the unit tests and b
 To reproduce the release build, start from a fresh extraction of the source ZIP. `npm run package:windows` builds the renderer and packages it with the pinned official Windows x64 Electron runtime, the PicoMarQ icon and the application version.
 
 ## History
+
+Version 1.7.1 moves the editing library to a version that corrects a flaw in the way pasted passages are read (prosemirror-view 1.42.4, with prosemirror-model 1.25.11). What a paste gives is unchanged; nothing else in the program changes.
 
 Version 1.7.0 adds the Format and Insert menus, Help with a User Guide, linked pictures, file drop, the heading outline, footnotes, Match case and Whole word in Find, page numbers and the en dash; keeps the toolbar in Markdown Source; regroups Settings; and fixes, among other things, the damage a save did to footnotes, citations and comments, the Tab key leaving the text, Ctrl+Z reaching the document from Settings, Replace without undo in Markdown Source, and formatting lost on paste. The full list is in [CHANGES.md](CHANGES.md).
 

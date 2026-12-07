@@ -7730,7 +7730,7 @@ THE SOFTWARE.
 
 
 ============================================================
-prosemirror-model 1.25.4
+prosemirror-model 1.25.11
 Declared license: MIT
 
 Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
@@ -7914,7 +7914,7 @@ THE SOFTWARE.
 
 
 ============================================================
-prosemirror-view 1.41.6
+prosemirror-view 1.42.4
 Declared license: MIT
 
 Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others

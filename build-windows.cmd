@@ -7,6 +7,6 @@ call npm ci || exit /b 1
 call npm run build || exit /b 1
 call npm test || exit /b 1
 node scripts/package-windows.cjs || exit /b 1
-echo Portable candidate: release\PicoMarQ-Windows-x64-1.7.0.zip
+echo Portable candidate: release\PicoMarQ-Windows-x64-1.7.1.zip
 echo Test the packaged application on Windows before replacing your existing copy.
 endlocal

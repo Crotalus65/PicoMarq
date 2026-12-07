@@ -2,6 +2,14 @@
 
 The changes in each version, newest first. This list is also in the program: Help > What's New.
 
+## 1.7.1
+
+**A corrected editing library.** PicoMarQ is built on a library for editing text (ProseMirror). A flaw was found in the way that library reads a pasted passage: a passage prepared for the purpose, copied from a web page and pasted, could make a script run in the window it was pasted into. The library's authors corrected it, and PicoMarQ now uses the corrected version (prosemirror-view 1.42.4, with prosemirror-model 1.25.11, which it needs).
+
+No way of using the flaw against PicoMarQ is known: its window refuses to run any script that is not part of the program. The update removes the weak spot all the same.
+
+**Nothing else changes.** A paste gives what it gave in 1.7.0. The newer library also began to apply the style sheet that comes inside a pasted passage. Word sends one with everything it copies, and it underlines links: every link pasted from Word would have arrived underlined as well as linked, and a heading whose style is bold would have arrived with bold marks around it. PicoMarQ leaves those style sheets out and reads the formatting the passage itself carries, as before.
+
 ## 1.7.0
 
 ### New

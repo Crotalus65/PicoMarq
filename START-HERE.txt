@@ -1,4 +1,4 @@
-PICOMARQ — WINDOWS BUILD 1.7.0
+PICOMARQ — WINDOWS BUILD 1.7.1
 
 Extract the entire PicoMarQ folder and run PicoMarQ.exe. Keep the files
 and the resources folder together. This is the portable Windows x64 build.
@@ -28,6 +28,11 @@ Start PicoMarQ once, then open Edit > Settings > File associations… and
 choose PicoMarq for .md, .txt, or both. (If the folder still holds
 "PicoMarQ File Types.exe" from version 1.5 or earlier, you can delete
 it; PicoMarQ does that job itself now.)
+
+NEW IN 1.7.1
+- The library PicoMarQ uses for editing was updated to a version that
+  corrects a flaw in the way pasted passages are read. Nothing else
+  changes: a paste gives what it gave in 1.7.0.
 
 NEW IN 1.7.0, IN SHORT
 - Format and Insert menus: every formatting command with its keys.

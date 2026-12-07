@@ -73,7 +73,7 @@ import { Underline } from "./Underline";
 import { MarkdownPassThrough } from "./MarkdownPassThrough";
 import { parseMarkdown } from "../../lib/markdown-parse";
 import { isRelativeLink, normalizeUrl, shouldAutoLink } from "../../lib/links";
-import { hasRichFormatting, wordListsToHtml } from "../../lib/paste-html";
+import { hasRichFormatting, withoutStyleSheets, wordListsToHtml } from "../../lib/paste-html";
 import { isLinkedFile, pictureCount, pictureKind } from "../../lib/pictures";
 import { cn } from "../../lib/utils";
 import { ToolbarButton, Tooltip } from "../ui";
@@ -864,8 +864,9 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
           return fallback;
         }
       },
-      // Word's list paragraphs arrive as lists.
-      transformPastedHTML: (html) => wordListsToHtml(html),
+      // Word's list paragraphs arrive as lists. A style sheet that came with
+      // the passage is left out (see lib/paste-html.ts for what it would do).
+      transformPastedHTML: (html) => wordListsToHtml(withoutStyleSheets(html)),
       // Pasted or dragged-in text was not typed, so Chromium would check only
       // the words near the cursor; have it check the whole document again.
       handleDrop: (view, event) => {

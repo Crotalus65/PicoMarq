@@ -1,3 +1,59 @@
+# PicoMarQ 1.7.1 release checks
+
+1.7.1 differs from 1.7.0 in two libraries and one small piece of the program:
+
+- `package-lock.json` pins prosemirror-view 1.42.4 (1.7.0: 1.41.6) and prosemirror-model 1.25.11 (1.7.0: 1.25.4). No other library changed.
+- `src/lib/paste-html.ts` takes a style sheet out of a pasted passage before the library reads it, so that a paste gives what it gave in 1.7.0.
+
+The reasons are in `docs/HISTORY-AND-DESIGN.md`, under “1.7.1: the library update”.
+
+## What was not checked
+
+As for 1.7.0: the Windows executable has not been started on Windows, every check ran on Linux with the Linux build of the same Electron version (44.11.5), and `PicoMarQ.Registration.exe` is the unchanged helper of the 1.6.1 release (SHA-256 `6504347104ab1ac2614ebe8966598a8cc3a9f3e11e8c6208b5f237fc335de524`). Paste from Word was again checked with HTML written the way Word writes it, this time with Word's style sheet in it.
+
+No attempt was made to attack 1.7.0 or 1.7.1 through the flaw the library update is for. What was checked instead:
+
+- The package holds the corrected library: the build folder has prosemirror-view 1.42.4 and prosemirror-model 1.25.11, installed by `npm ci` against the checksums in `package-lock.json`, and the compiled program contains the library's new check of pasted block attributes.
+- `npm audit` no longer lists prosemirror-view.
+- Copying and pasting work as they did (below).
+- The window refuses script that is written into the page: a handler put on an element and a script element added to the page did not run, and the engine reported both as refused.
+
+## Build
+
+Built the same way as 1.7.0: a fresh folder that held the source and nothing else, `npm ci`, then `npm run package:windows`, with Node 22.23.5, npm 10.9.9 and Electron 44.11.5; Electron's Windows package matched the published checksum (`2938040ee81382bb8a99954425a316fee17f23d55f5be0ef413275f7e793c8af`). The finished ZIP was unpacked again and all 184 of its files were compared with the staged release. The executable is a 64-bit Windows GUI program and reports version 1.7.1.
+
+Compared with the 1.7.0 package by checksum, 175 of the 184 files are the same, and none was added or removed. Nine changed: the executable (its version), the compiled program's script and `index.html` in `resources/app/dist`, `package.json`, `CHANGES.md`, `START-HERE.txt`, `RELEASE-VALIDATION.txt` and the two copies of `THIRD-PARTY-NOTICES.txt` (the two version numbers). The main-process files in `resources/app/desktop` and the style sheet are those of 1.7.0.
+
+This file was completed after the build. The finished source ZIP was then extracted and built once more: the compiled program came out byte for byte the same as the one in the package.
+
+Everything below ran against that build, in the folder it was built in.
+
+## Tests in the source
+
+| Command | Result |
+| --- | --- |
+| `npm test` | All 138 tests pass. The three new ones are in `paste-html`: a style sheet is taken out of a pasted passage, and a passage without one is not touched. |
+| `node tests/<name>-smoke.cjs`, 18 scripts | All pass. None was changed. |
+| `npm run test:equivalence` | Passes: 64 documents, 3392 edited states, 93 documents saved and read back. |
+| `python tests/theme-browser-smoke.py` and `python tests/colors-browser-smoke.py` | Both pass. |
+
+## Checks in the running program
+
+The eight scripts of 1.7.0 (see below: files, Tab and Undo, typing and paste, Find, pictures, menus, settings, printing) were run again without change: 174 checks, all good. So was the run of the program files taken out of the finished ZIP as a packaged program: 10 checks, all good.
+
+One script is new, for the clipboard (12 checks):
+
+- A passage as Word writes it, with a heading, a link, bold words and a paragraph in the Quote style, pasted once without and once with Word's style sheet. Both times it arrived as `# Method`, `[the paper](…)`, `**details**` and a plain paragraph, the same as in 1.7.0. (With the new library and without the change in `paste-html.ts`, the second paste gave `# **Method**`, `[<u>the paper</u>](…)` and an italic paragraph.)
+- Words copied inside PicoMarQ and pasted into an empty paragraph, from a heading, a code block, a numbered list that starts at 3, a ticked task, a quotation, a table cell and a paragraph. Each arrived as the kind of block it came from, with its level, language, starting number or tick. The same script gives the same results on 1.7.0.
+- The window's refusal of script written into the page, as described above.
+
+| File | SHA-256 |
+| --- | --- |
+| PicoMarQ-Windows-x64-1.7.1.zip | `7aaa2a9b16adc6cd21456fedcebde163a970a47d7ac1b23d3e1c90da5ad52589` |
+| PicoMarQ.exe | `3a0e15ec5f6716d58f7d23aa2a0a1ee608c887919fbe69f4df710b63c4ff37f8` |
+
+---
+
 # PicoMarQ 1.7.0 release checks
 
 ## What was not checked

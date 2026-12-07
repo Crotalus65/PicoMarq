@@ -19,6 +19,22 @@ export function hasRichFormatting(html: string): boolean {
   return FORMATTING.test(html);
 }
 
+// A passage can bring a style sheet with it (a <style> element). Word puts
+// one into everything it copies. Until 1.7.0 nothing read such a sheet: the
+// formatting PicoMarQ keeps is the formatting the passage itself carries
+// (<b>, <i>, <a href>, lists). Since version 1.42 the editing library applies
+// a pasted style sheet to the passage before reading it, and with Word's
+// sheet that changes what arrives: the sheet underlines every link, so each
+// link pasted from Word came in underlined, [<u>text</u>](address), and a
+// heading whose style is bold came in as # **Heading**. The sheets are left
+// out, so that a paste gives what it gave before.
+const STYLE_SHEET = /<style\b[^>]*>[\s\S]*?<\/style\s*>/gi;
+
+/** Pasted HTML without the style sheets that came inside it. */
+export function withoutStyleSheets(html: string): string {
+  return html.includes("<") ? html.replace(STYLE_SHEET, "") : html;
+}
+
 // Word writes each list item as a paragraph of its own, with the bullet or
 // number as text in front (marked "mso-list:Ignore") and the list and level
 // in the paragraph's style ("mso-list:l0 level2 lfo1").

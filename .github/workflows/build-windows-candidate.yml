@@ -20,6 +20,6 @@ jobs:
       - run: node scripts/package-windows.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: PicoMarQ-Windows-x64-1.7.0
-          path: release/PicoMarQ-Windows-x64-1.7.0.zip
+          name: PicoMarQ-Windows-x64-1.7.1
+          path: release/PicoMarQ-Windows-x64-1.7.1.zip
           if-no-files-found: error
