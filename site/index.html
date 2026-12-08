@@ -35,29 +35,29 @@
           <h1 class="title" id="title"><span class="md" aria-hidden="true">#</span>PicoMarQ</h1>
           <p class="kicker">A Markdown editor for writers, for Windows 10 and 11</p>
           <p>PicoMarQ is for writing prose: chapters, articles, essays, letters. You see formatted text as you type, with headings, <em>italics</em>, <strong>bold</strong>, quotations and lists, and your work is saved as a plain Markdown file that any other program can read. The Markdown itself is one keystroke away.</p>
-          <p>Most Markdown editors are made for programmers and note-takers. PicoMarQ leaves out the file trees, tags, code tools and AI, and keeps what a writer reaches for every day: a spelling checker, a live word count, smart quotes and dashes, Find and Replace, and a page you can set up the way you like.</p>
+          <p>Most Markdown editors are made for programmers and note-takers. PicoMarQ leaves out the file trees, tags, code tools and AI, and keeps what a writer reaches for every day: a spelling checker, a live word count, smart quotes and dashes, footnotes, an outline of the headings, Find and Replace, and a page you can set up the way you like.</p>
           <blockquote class="aside"><span class="md" aria-hidden="true">&gt;</span>The Markdown is there when you want it and out of sight when you don’t.</blockquote>
           <div class="actions">
             <a class="button" id="download" href="https://github.com/Crotalus65/PicoMarq/releases/latest">Download for Windows</a>
-            <p class="version">Version <span class="v">1.3.4</span>, <span class="mb">153</span> MB. Free and open source.</p>
+            <p class="version">Version <span class="v">1.7.1</span>, <span class="mb">154</span> MB. Free and open source.</p>
           </div>
         </article>
 
         <figure class="shot">
           <img src="screenshot.png" width="1000" height="660" alt="PicoMarQ with a short story open: the title, two chapter headings, paragraphs with italic and bold text, and an indented quotation. The quotation is selected, and the status bar reads 11 of 208 words.">
-          <figcaption>Version <span class="v">1.3.4</span> with a story in progress. The quotation is selected, so the count at the bottom right reads “11 of 208 words.”</figcaption>
+          <figcaption>Version <span class="v">1.7.1</span> with a story in progress. The quotation is selected, so the count at the bottom right reads “11 of 208 words.”</figcaption>
         </figure>
       </section>
 
       <section id="install" aria-labelledby="install-heading">
         <h2 id="install-heading"><span class="md" aria-hidden="true">##</span>Install</h2>
         <ol>
-          <li>Download <code>PicoMarQ-Windows-x64-<span class="v">1.3.4</span>.zip</code> and extract the whole archive to a folder you can write to.</li>
-          <li>Open the extracted <code>PicoMarQ</code> folder and run <code>PicoMarQ.exe</code>. There is no installer and no account. The folder carries its own copy of the engine the program runs on, which is why the download is <span class="mb">153</span> MB.</li>
-          <li>Windows SmartScreen may object the first time, because the program is not code-signed. Choose <b>More info</b>, then <b>Run anyway</b>. Each release page lists SHA-256 checksums if you want to verify the file first.</li>
-          <li>To open Markdown files with a double-click, right-click a <code>.md</code> file, choose <b>Open with</b>, pick <code>PicoMarQ.exe</code> (you may have to browse to it), and choose <b>Always</b>.</li>
+          <li>Download <code>PicoMarQ-Windows-x64-<span class="v">1.7.1</span>.zip</code> and extract the whole archive to a folder you can write to.</li>
+          <li>Open the extracted <code>PicoMarQ</code> folder and run <code>PicoMarQ.exe</code>. There is no installer and no account. The folder carries its own copy of the engine the program runs on, which is why the download is <span class="mb">154</span> MB.</li>
+          <li>Windows SmartScreen may object the first time, because the program is not code-signed. Choose <b>More info</b>, then <b>Run anyway</b>. The release page gives a SHA-256 checksum for each file if you want to verify the download first.</li>
+          <li>To open <code>.md</code> and <code>.txt</code> files with a double-click, start PicoMarQ once, open <b>Edit &gt; Settings &gt; File associations…</b>, and choose it for <code>.md</code>, <code>.txt</code>, or both.</li>
         </ol>
-        <p>Updating: close every PicoMarQ window, then replace the contents of your PicoMarQ folder with the new one. Your settings and recovered drafts live in your Windows user profile and are kept. If you saved themes, keep the <code>Themes</code> folder.</p>
+        <p>Updating: close every PicoMarQ window, then extract the new release over your PicoMarQ folder. Your settings, recent files and recovered drafts live in your Windows user profile and are kept. If you replace the folder instead, keep the <code>Themes</code> and <code>Toolbars</code> folders if you saved any there.</p>
         <p>Every release, with its source archive and checksums, is on the <a href="https://github.com/Crotalus65/PicoMarq/releases">Releases</a> page.</p>
       </section>
 
@@ -65,20 +65,25 @@
         <h2 id="writing-heading"><span class="md" aria-hidden="true">##</span>Writing in PicoMarQ</h2>
         <p><b>Spelling.</b> The whole document is checked in US English as you write, including text you open or paste. Right-click a word with a red line for suggestions, <b>Ignore All</b> (for this document), or <b>Add to Dictionary</b> (for good). Settings can clear the words you have added.</p>
         <p><b>Word count.</b> The count at the bottom right follows every keystroke. Select some text and it reads “56 of 1,234 words.”</p>
-        <p><b>Smart quotes and dashes.</b> Straight quotes become curly ones, two hyphens an em dash, and three periods an ellipsis, as you type. <kbd>Backspace</kbd> takes the change back, and <b>Edit &gt; Apply Smart Typography</b> converts a document you wrote elsewhere.</p>
+        <p><b>Smart quotes and dashes.</b> Straight quotes become curly ones, two hyphens an em dash (an en dash between numbers, as in 12–15), and three periods an ellipsis, as you type. <kbd>Backspace</kbd> takes the change back, and <b>Edit &gt; Apply Smart Typography</b> converts a document you wrote elsewhere.</p>
         <p><b>Two views of one file.</b> The formatted view is where you write. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> shows the Markdown source, for when you want to see exactly what is in the file. Tables, links, images, task lists, math and diagrams work too.</p>
         <figure class="shot inline">
           <img src="screenshot-source-dark.png" width="1000" height="660" alt="The same story in PicoMarQ's dark theme, shown as Markdown source: pound signs before the headings, asterisks around italic and bold text, and a greater-than sign before the quotation.">
-          <figcaption>The same file in the dark theme, as Markdown source.</figcaption>
+          <figcaption>The same story in the dark theme, as Markdown source. The toolbar stays; the commands that belong to the formatted view are gray.</figcaption>
         </figure>
+        <p><b>Footnotes and an outline.</b> <b>Insert &gt; Footnote</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd>) puts the next number at the cursor and takes you to the end of the document to write the note; the same keys bring you back. Footnotes are saved in the form Pandoc and most Markdown programs read, and citations such as <code>[@smith2020]</code> are left exactly as you wrote them. <b>View &gt; Outline</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>) lists the headings beside the text; click one to go there.</p>
+        <p><b>Pictures.</b> Drop a picture on the page, paste one, or use <b>Insert &gt; Picture</b>. PicoMarQ asks whether to link it, so that it stays a file in a <code>pictures</code> folder beside your document, or to embed it in the document itself. <b>Format &gt; Pictures</b> converts a whole document either way later.</p>
+        <p><b>Plain text as well.</b> A <code>.txt</code> file opens in a window of its own kind: no formatting, a font of its own, and the encoding and line endings it came with. <b>File &gt; Convert to Markdown</b> makes a Markdown document of it.</p>
+        <p><b>Menus, a toolbar and Help.</b> Every command is in the menus, with its keys beside it, and you can put the ones you use on the toolbar (<b>View &gt; Customize Toolbar</b>). <kbd>F1</kbd> opens the User Guide; Help also has the keyboard shortcuts and what changed in each version.</p>
         <p><b>Your page.</b> Light or dark, any font installed on your computer, a point size from 12 to 24, your own colors for headings, bold and italic, the width of the page, and the zoom. Save the whole look as a theme file and load it on another computer.</p>
         <p><b>One window per document.</b> Put two drafts side by side or on separate monitors. Saving is yours to do (<kbd>Ctrl</kbd>+<kbd>S</kbd>), but unsaved work is kept: if Windows or the computer stops unexpectedly, PicoMarQ brings your drafts back. It also warns you before overwriting a file that another program has changed.</p>
-        <p>All the shortcuts are listed in <a href="https://github.com/Crotalus65/PicoMarq/blob/main/docs/KEYBOARD-SHORTCUTS.md">KEYBOARD-SHORTCUTS.md</a>, which also comes with the program.</p>
+        <p><b>Printing.</b> <kbd>Ctrl</kbd>+<kbd>P</kbd> prints in black on white, whatever colors are on the screen, with page numbers unless you turn them off.</p>
+        <p>The <a href="https://github.com/Crotalus65/PicoMarq/blob/main/docs/USER-GUIDE.md">User Guide</a> and the <a href="https://github.com/Crotalus65/PicoMarq/blob/main/docs/KEYBOARD-SHORTCUTS.md">keyboard shortcuts</a> come with the program and can be read here too. <a href="https://github.com/Crotalus65/PicoMarq/blob/main/CHANGES.md">CHANGES.md</a> lists what changed in each version.</p>
       </section>
 
       <section id="scope" aria-labelledby="scope-heading">
         <h2 id="scope-heading"><span class="md" aria-hidden="true">##</span>What it does not do</h2>
-        <p>There is no notes library, no folders or tags, no cloud or sync, no AI, and no export to Word or PDF. Spelling is checked in US English only. It runs on 64-bit Windows 10 and 11, and nowhere else. PicoMarQ edits one Markdown file per window and stays out of your way.</p>
+        <p>There is no notes library, no folders or tags, no cloud or sync, no AI, and no export to Word or PDF. Spelling is checked in US English only. It runs on 64-bit Windows 10 and 11, and nowhere else. PicoMarQ edits one document per window, a Markdown file or a plain text file, and stays out of your way.</p>
       </section>
 
       <section id="origin" aria-labelledby="origin-heading">
