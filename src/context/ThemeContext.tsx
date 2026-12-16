@@ -40,12 +40,18 @@ interface ThemeContextType {
   toolbarLayout: string[];
   saveToolbarLayout: (items: string[]) => Promise<void>;
   setToolbarIconScale: (value: 1 | 1.5 | 2) => void;
-  resetInterfaceSettings: () => void;
+  toolbarAlignment: 'left' | 'center' | 'right';
+  toolbarVisible: boolean;
+  setToolbarPosition: (value: string) => void;
+  panelDefaults: Settings['panels'];
+  setPanelDefaults: (value: Settings['panels']) => void;
+  controlSections: Settings['controlSections'];
+  setControlSections: (value: Settings['controlSections']) => void;
+  resetInterfaceSettings: (plainText: boolean) => void;
   smartTypography: boolean;
   setSmartTypography: (value: boolean) => void;
   /** The heading outline beside the text. */
   outlineOpen: boolean;
-  setOutlineOpen: (value: boolean) => void;
   /** A picture added to a document: ask, link or embed. */
   pictureInsert: PictureInsert;
   setPictureInsert: (value: PictureInsert) => void;
@@ -187,9 +193,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       settingsRef.current=next; setSettings(next);
     },
     toolbarIconScale, setToolbarIconScale: value => patch({ toolbarIconScale: value }),
-    resetInterfaceSettings: () => patch({ editorWidth: 'full', interfaceZoom: 1, toolbarIconScale: 1, customEditorWidthPx: 768 }),
+    toolbarAlignment: settings.toolbarAlignment === 'right' || settings.toolbarAlignment === 'center' ? settings.toolbarAlignment : 'left',
+    toolbarVisible: settings.toolbarVisible !== false,
+    setToolbarPosition: value => patch(value === 'off' ? { toolbarVisible: false } : {
+      toolbarVisible: true, toolbarAlignment: value === 'center' || value === 'right' ? value : 'left',
+    }),
+    panelDefaults: settings.panels,
+    setPanelDefaults: panels => patch({ panels }),
+    controlSections: settings.controlSections,
+    setControlSections: controlSections => patch({ controlSections }),
+    resetInterfaceSettings: plainText => patch({ ...(plainText ? {} : { toolbarVisible: true, toolbarAlignment: 'left' }), editorWidth: 'full', interfaceZoom: 1, toolbarIconScale: 1, customEditorWidthPx: 768 }),
     smartTypography, setSmartTypography: value => patch({ smartTypography: value }),
-    outlineOpen: settings.outlineOpen === true, setOutlineOpen: value => patch({ outlineOpen: value }),
+    outlineOpen: settings.outlineOpen === true,
     pictureInsert: settings.pictureInsert === 'link' || settings.pictureInsert === 'embed' ? settings.pictureInsert : 'ask',
     setPictureInsert: value => patch({ pictureInsert: value }),
     printPageNumbers: settings.printPageNumbers !== false, setPrintPageNumbers: value => patch({ printPageNumbers: value }),

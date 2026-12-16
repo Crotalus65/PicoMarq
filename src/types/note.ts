@@ -71,6 +71,10 @@ export interface Settings {
   interfaceZoom?: number;
   toolbarIconScale?: 1 | 1.5 | 2;
   toolbarLayout?: string[];
+  toolbarAlignment?: 'left' | 'center' | 'right';
+  toolbarVisible?: boolean;
+  panels?: import('../lib/panels').Panels;
+  controlSections?: import('../lib/panels').Sections;
   /** Curly quotes, em dashes and ellipses as you type (default on). */
   smartTypography?: boolean;
   /** The heading outline beside the text (default off). */

@@ -166,7 +166,7 @@ function menuFor(record, state = null) {
         { label: 'Customize Toolbar…', click: action('customize-toolbar') },
         separator,
         { id: 'source', label: 'Markdown &Source', type: 'checkbox', checked: source, accelerator: 'CmdOrCtrl+Shift+M', click: action('source') },
-        { id: 'outline', label: '&Outline', type: 'checkbox', checked: settings.outlineOpen === true, accelerator: 'CmdOrCtrl+Shift+O', click: action('toggle-outline') },
+        { id: 'outline', label: '&Outline', type: 'checkbox', checked: state ? active.has('outline') : settings.outlineOpen === true, accelerator: 'CmdOrCtrl+Shift+O', click: action('toggle-outline') },
         separator,
       ]),
       { label: 'Zoom &In', accelerator: 'CmdOrCtrl+Plus', click: action('zoom-in') },

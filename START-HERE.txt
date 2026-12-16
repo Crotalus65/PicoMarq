@@ -1,4 +1,4 @@
-PICOMARQ — WINDOWS BUILD 1.7.1
+PICOMARQ — WINDOWS BUILD 1.8.0
 
 Extract the entire PicoMarQ folder and run PicoMarQ.exe. Keep the files
 and the resources folder together. This is the portable Windows x64 build.
@@ -15,10 +15,10 @@ In this folder, to read without starting the program:
   CHANGES.md             what changed in each version
 
 UPDATING
-Close PicoMarQ. Extract this release over the existing PicoMarQ folder
-and start PicoMarQ.exe once. Your settings, recent files and recovered
-drafts are kept: they are in your Windows user profile, not in this
-folder. Keep your Themes and Toolbars folders if you saved any there.
+Close PicoMarQ. Extract the full release into a new folder and run
+PicoMarQ.exe once. Settings, recent files and recovered drafts stay in
+your Windows user profile. Copy over any personal themes and toolbars
+you want to keep. Rename conflicting files before copying.
 
 Moving the folder? Close PicoMarQ, move the whole folder, and start
 PicoMarQ.exe from the new place once.
@@ -28,6 +28,19 @@ Start PicoMarQ once, then open Edit > Settings > File associations… and
 choose PicoMarq for .md, .txt, or both. (If the folder still holds
 "PicoMarQ File Types.exe" from version 1.5 or earlier, you can delete
 it; PicoMarQ does that job itself now.)
+
+NEW IN 1.8.0
+- In Markdown, click the triangle beside a heading to fold the section.
+  Saving, printing and counting words include folded text.
+- Use the carets at either edge to open one or both panels. Choose
+  Outline, Control Panel, Markdown Source or Styles. Drag the border to
+  change the width. Ctrl+Shift+M opens the editable Markdown source.
+- In Edit > Settings > Layout, choose Off, Left, Centered or Right.
+  The button next to the zoom percentage hides or shows the toolbar.
+- Try the four themes in Themes using Edit > Settings > Appearance >
+  Load Theme. Loading a theme is optional. Keep your existing settings
+  by leaving the files in the folder until you want to try one.
+- Plain text keeps its own editing window and typography settings.
 
 NEW IN 1.7.1
 - The library PicoMarQ uses for editing was updated to a version that

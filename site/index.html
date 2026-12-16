@@ -39,25 +39,25 @@
           <blockquote class="aside"><span class="md" aria-hidden="true">&gt;</span>The Markdown is there when you want it and out of sight when you don’t.</blockquote>
           <div class="actions">
             <a class="button" id="download" href="https://github.com/Crotalus65/PicoMarq/releases/latest">Download for Windows</a>
-            <p class="version">Version <span class="v">1.7.1</span>, <span class="mb">154</span> MB. Free and open source.</p>
+            <p class="version">Version <span class="v">1.8.0</span>, <span class="mb">154</span> MB. Free and open source.</p>
           </div>
         </article>
 
         <figure class="shot">
           <img src="screenshot.png" width="1000" height="660" alt="PicoMarQ with a short story open: the title, two chapter headings, paragraphs with italic and bold text, and an indented quotation. The quotation is selected, and the status bar reads 11 of 208 words.">
-          <figcaption>Version <span class="v">1.7.1</span> with a story in progress. The quotation is selected, so the count at the bottom right reads “11 of 208 words.”</figcaption>
+          <figcaption>A story in progress in PicoMarQ 1.7.1. The quotation is selected, so the count at the bottom right reads “11 of 208 words.”</figcaption>
         </figure>
       </section>
 
       <section id="install" aria-labelledby="install-heading">
         <h2 id="install-heading"><span class="md" aria-hidden="true">##</span>Install</h2>
         <ol>
-          <li>Download <code>PicoMarQ-Windows-x64-<span class="v">1.7.1</span>.zip</code> and extract the whole archive to a folder you can write to.</li>
+          <li>Download <code>PicoMarQ-Windows-x64-<span class="v">1.8.0</span>.zip</code> and extract the whole archive to a folder you can write to.</li>
           <li>Open the extracted <code>PicoMarQ</code> folder and run <code>PicoMarQ.exe</code>. There is no installer and no account. The folder carries its own copy of the engine the program runs on, which is why the download is <span class="mb">154</span> MB.</li>
           <li>Windows SmartScreen may object the first time, because the program is not code-signed. Choose <b>More info</b>, then <b>Run anyway</b>. The release page gives a SHA-256 checksum for each file if you want to verify the download first.</li>
           <li>To open <code>.md</code> and <code>.txt</code> files with a double-click, start PicoMarQ once, open <b>Edit &gt; Settings &gt; File associations…</b>, and choose it for <code>.md</code>, <code>.txt</code>, or both.</li>
         </ol>
-        <p>Updating: close every PicoMarQ window, then extract the new release over your PicoMarQ folder. Your settings, recent files and recovered drafts live in your Windows user profile and are kept. If you replace the folder instead, keep the <code>Themes</code> and <code>Toolbars</code> folders if you saved any there.</p>
+        <p>Close every PicoMarQ window before updating. Extract the complete download to a new folder and run PicoMarQ.exe. Windows keeps your settings, recent files and recovered drafts in your user profile. Copy any personal themes and toolbar presets into the new folder, renaming files if necessary.</p>
         <p>Every release, with its source archive and checksums, is on the <a href="https://github.com/Crotalus65/PicoMarq/releases">Releases</a> page.</p>
       </section>
 
@@ -71,6 +71,8 @@
           <img src="screenshot-source-dark.png" width="1000" height="660" alt="The same story in PicoMarQ's dark theme, shown as Markdown source: pound signs before the headings, asterisks around italic and bold text, and a greater-than sign before the quotation.">
           <figcaption>The same story in the dark theme, as Markdown source. The toolbar stays; the commands that belong to the formatted view are gray.</figcaption>
         </figure>
+        <p><b>Fold a section.</b> Click the caret by a heading in the text or the outline. Word counts, printing and saving include folded text.</p>
+        <p><b>Side panels.</b> Open the left panel, the right panel or both. Choose Outline, Control Panel, Markdown Source or Styles on either side. The source preview follows your edits. Click a style to apply it. In Settings, place the toolbar on the left, in the center or on the right, or turn it off. Four sample themes come with the program.</p>
         <p><b>Footnotes and an outline.</b> <b>Insert &gt; Footnote</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd>) puts the next number at the cursor and takes you to the end of the document to write the note; the same keys bring you back. Footnotes are saved in the form Pandoc and most Markdown programs read, and citations such as <code>[@smith2020]</code> are left exactly as you wrote them. <b>View &gt; Outline</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>) lists the headings beside the text; click one to go there.</p>
         <p><b>Pictures.</b> Drop a picture on the page, paste one, or use <b>Insert &gt; Picture</b>. PicoMarQ asks whether to link it, so that it stays a file in a <code>pictures</code> folder beside your document, or to embed it in the document itself. <b>Format &gt; Pictures</b> converts a whole document either way later.</p>
         <p><b>Plain text as well.</b> A <code>.txt</code> file opens in a window of its own kind: no formatting, a font of its own, and the encoding and line endings it came with. <b>File &gt; Convert to Markdown</b> makes a Markdown document of it.</p>

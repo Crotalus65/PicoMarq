@@ -1,13 +1,26 @@
 name: Build Windows candidate
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [package.json]
+
 permissions:
   contents: read
+
 jobs:
   build:
+    # Keep manual candidate builds. Only this upgrade from 1.7.1 also publishes.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.repository == 'Crotalus65/PicoMarq' &&
+       github.event.before == '2356f79cba87f00376db11447769a97ce1bf26f4' &&
+       github.event.head_commit.message == 'Release PicoMarQ 1.8.0')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -18,8 +31,60 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: node scripts/package-windows.cjs
+      - name: Check the portable executable and prepare the matching source
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((Get-Content package.json -Raw | ConvertFrom-Json).version -ne '1.8.0') { throw 'Unexpected release version' }
+          $env:SCRATCH_TEST_MODE = '1'
+          $env:SCRATCH_TEST_DATA = Join-Path $env:RUNNER_TEMP 'pico-smoke'
+          $app = Start-Process -FilePath ./release/PicoMarQ/PicoMarQ.exe -PassThru
+          try {
+            for ($n = 0; $n -lt 40; $n++) {
+              Start-Sleep -Milliseconds 500
+              $app.Refresh()
+              if ($app.HasExited) { throw 'The application exited during launch' }
+              if ($app.MainWindowHandle -ne 0 -and $app.Responding) { break }
+            }
+            if ($app.MainWindowHandle -eq 0 -or !$app.Responding) { throw 'No responsive editor window' }
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000)) { throw 'Window did not close normally' }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }
+          git archive --format=zip --prefix=PicoMarQ-Source-1.8.0/ --output=release/PicoMarQ-Source-1.8.0.zip HEAD
       - uses: actions/upload-artifact@v4
         with:
-          name: PicoMarQ-Windows-x64-1.7.1
-          path: release/PicoMarQ-Windows-x64-1.7.1.zip
+          name: PicoMarQ-Windows-x64-1.8.0
+          path: release/*.zip
           if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PicoMarQ-Windows-x64-1.8.0
+      - name: Publish the tested pair of archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for archive in PicoMarQ-Windows-x64-1.8.0.zip PicoMarQ-Source-1.8.0.zip; do
+            unzip -tq "$archive"
+            for theme in default desert neon ocean; do
+              unzip -Z1 "$archive" | grep -E "/Themes/$theme[.]json$"
+            done
+          done
+          echo 'The Markdown editor gains collapsible headings, two resizable panels, a live source preview, style previews and toolbar placement controls. Includes four themes. Plain text keeps its separate editor.' > notes.md
+          echo >> notes.md
+          echo 'Extract the complete Windows x64 archive in a new folder and run PicoMarQ.exe. The executable is unsigned. Keep copies of any personal themes or toolbar presets.' >> notes.md
+          echo >> notes.md
+          echo '### SHA-256' >> notes.md
+          echo >> notes.md
+          sha256sum PicoMarQ-*.zip | sed 's/^/    /' >> notes.md
+          gh release create v1.8.0 PicoMarQ-Windows-x64-1.8.0.zip PicoMarQ-Source-1.8.0.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'PicoMarQ 1.8.0' --notes-file notes.md

@@ -60,7 +60,7 @@ Match case and Whole word are buttons in the Find bar.
 | Keys | What it does |
 | --- | --- |
 | Ctrl+Shift+M | Switch between the formatted view and Markdown Source |
-| Ctrl+Shift+O | Show or hide the outline |
+| Ctrl+Shift+O | Show or hide the Outline panel |
 | Alt+I, Alt+O | Open the Insert or Format menu |
 
 ## Formatting (Markdown documents, formatted view)
@@ -174,5 +174,9 @@ Edit > Apply Smart Typography converts a whole document in one step.
 | Click the percentage at the bottom right | Choose a zoom level |
 | Drop a file on the window | Open it in a window of its own. A picture dropped on a Markdown document goes into the text. |
 | Ctrl+click on a link (Markdown documents) | Open it: a web page in your browser, a Markdown or text file in PicoMarQ. A plain click places the caret. |
+| Click a heading caret in the document or Outline (Markdown) | Fold or expand that section |
+| Click the left or right edge caret (Markdown) | Show or hide that panel |
+| Drag a panel’s inside border (Markdown) | Adjust its width |
+| Click the button beside the zoom percentage (Markdown) | Hide the toolbar or restore its last alignment |
 | Right-click the toolbar (Markdown documents) | Customize Toolbar |
 | Double-click a page-edge handle (Markdown documents) | Page Width back to Full |

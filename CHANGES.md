@@ -2,6 +2,23 @@
 
 The changes in each version, newest first. This list is also in the program: Help > What's New.
 
+## 1.8.0
+
+**Fold a section.** Click the caret beside a heading in the text or in the Outline. Nested headings keep their own folded state. Find opens the section containing a match. Saving, printing and the word count include the entire document.
+
+**Open a panel on either side.** Click the small arrow at an edge. Both panels can be open together. Each has four views.
+
+- **Outline** follows the current heading. Click a title to go there.
+- **Control Panel** gives you formatting, table, editing and file commands. Move groups up or down with the arrows, or click a group title to fold it.
+- **Markdown Source** previews the text as you write. Copy from the preview or choose **Edit source** to work in the full editor.
+- **Styles** previews paragraph and character formatting. Click a style to apply it.
+
+**Place the toolbar.** Choose **Off**, **Left**, **Centered** or **Right** in **Edit > Settings > Layout**. The button next to the zoom percentage restores the toolbar where you left it.
+
+The panels, folding and toolbar controls belong to Markdown windows. Plain text retains its own font settings and literal typing.
+
+**Four themes** ship in the Themes folder. Choose **Load Theme** in **Settings > Appearance** to try default, desert, neon or ocean. Updating leaves your current appearance in place.
+
 ## 1.7.1
 
 **A corrected editing library.** PicoMarQ is built on a library for editing text (ProseMirror). A flaw was found in the way that library reads a pasted passage: a passage prepared for the purpose, copied from a web page and pasted, could make a script run in the window it was pasted into. The library's authors corrected it, and PicoMarQ now uses the corrected version (prosemirror-view 1.42.4, with prosemirror-model 1.25.11, which it needs).

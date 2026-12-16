@@ -245,6 +245,7 @@ export function AppearanceSettingsSection({ plainText }: { plainText: boolean })
     setEditorWidth,
     interfaceZoom,
     setInterfaceZoom,
+    toolbarAlignment, toolbarVisible, setToolbarPosition,
     toolbarIconScale,
     setToolbarIconScale,
     resetInterfaceSettings,
@@ -280,6 +281,7 @@ export function AppearanceSettingsSection({ plainText }: { plainText: boolean })
   const hasCustomInterface =
     editorWidth !== "full" ||
     Math.round(interfaceZoom * 100) !== 100 ||
+    (!plainText && (!toolbarVisible || toolbarAlignment !== 'left')) ||
     toolbarIconScale !== 1;
 
   return (
@@ -341,7 +343,7 @@ export function AppearanceSettingsSection({ plainText }: { plainText: boolean })
         <div className="flex items-baseline justify-between mb-3">
           <h2 id="layout-heading" className="text-xl font-medium">Layout</h2>
           {hasCustomInterface && (
-            <Button onClick={resetInterfaceSettings} variant="ghost" size="sm">
+            <Button onClick={() => resetInterfaceSettings(plainText)} variant="ghost" size="sm">
               Reset to defaults
             </Button>
           )}
@@ -414,6 +416,17 @@ export function AppearanceSettingsSection({ plainText }: { plainText: boolean })
               </IconButton>
             </div>
           </div>
+          {!plainText && (
+            <div className="flex items-center justify-between">
+              <label htmlFor="toolbar-position" className="text-sm text-text font-medium">Toolbar</label>
+              <Select id="toolbar-position" value={toolbarVisible ? toolbarAlignment : 'off'} onChange={event => setToolbarPosition(event.target.value)} className="w-40">
+                <option value="off">Off</option>
+                <option value="left">Left</option>
+                <option value="center">Centered</option>
+                <option value="right">Right</option>
+              </Select>
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <label htmlFor="toolbar-icon-size" className="text-sm text-text font-medium">Icon Size</label>
             <Select id="toolbar-icon-size" value={toolbarIconScale} onChange={event => setToolbarIconScale(event.target.value === '2' ? 2 : event.target.value === '1.5' ? 1.5 : 1)} className="w-40">

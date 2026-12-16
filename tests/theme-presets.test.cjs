@@ -77,6 +77,14 @@ test('both font profiles travel with new themes and earlier themes apply only th
   assert.deepEqual({ plainTextFont, ...legacy }.plainTextFont, plainTextFont);
 });
 
+test('the four bundled themes load through the normal theme reader', () => {
+  for (const name of ['default', 'desert', 'neon', 'ocean']) {
+    const appearance = parseTheme(fs.readFileSync(path.join(__dirname, '../Themes', name + '.json'), 'utf8'));
+    assert(['dark', 'light'].includes(appearance.theme.mode));
+    assert(appearance.editorFont.baseFontSize > 0);
+  }
+});
+
 test('Restore Default Theme gives the built-in appearance and keeps Light or Dark', () => {
   for (const mode of ['light', 'dark']) {
     const appearance = defaultAppearance(mode);
@@ -102,7 +110,7 @@ test('Restore Default Theme gives the built-in appearance and keeps Light or Dar
   // The same defaults the renderer uses (and its Reset to defaults buttons).
   const context = fs.readFileSync(path.join(__dirname, '../src/context/ThemeContext.tsx'), 'utf8');
   assert(context.includes("defaultEditorFontSettings: Required<EditorFontSettings> = { baseFontFamily: 'system-sans', systemFontFamily: '', baseFontSize: 15, boldWeight: 600, lineHeight: 1.6 }"));
-  assert(context.includes("resetInterfaceSettings: () => patch({ editorWidth: 'full', interfaceZoom: 1, toolbarIconScale: 1, customEditorWidthPx: 768 })"));
+  assert(context.includes("resetInterfaceSettings: plainText => patch({ ...(plainText ? {} : { toolbarVisible: true, toolbarAlignment: 'left' }), editorWidth: 'full', interfaceZoom: 1, toolbarIconScale: 1, customEditorWidthPx: 768 })"));
 });
 
 test('Heading 4 is bold, not italic; size variable remains unchanged', () => {

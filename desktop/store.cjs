@@ -6,7 +6,7 @@ const { decodePlainText, encodePlainText, NeedsUnicodeEncoding } = require('./pl
 const { validateToolbar }=require('./toolbar-config.cjs');
 const { presets } = require('./toolbar-layouts.json');
 
-const viewKeys = ['sourceMode', 'selection', 'sourceSelection', 'scrollTop', 'sourceScrollTop', 'sourceScrollLeft', 'settingsOpen'];
+const viewKeys = ['panels', 'sourceMode', 'selection', 'sourceSelection', 'scrollTop', 'sourceScrollTop', 'sourceScrollLeft', 'settingsOpen'];
 const windowKeys = ['x', 'y', 'width', 'height', 'maximized'];
 const pick = (value, keys) => Object.fromEntries(keys.filter(key => value?.[key] !== undefined).map(key => [key, value[key]]));
 

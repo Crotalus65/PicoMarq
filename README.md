@@ -1,4 +1,4 @@
-# PicoMarQ 1.7.1
+# PicoMarQ 1.8.0
 
 **Website:** https://crotalus65.github.io/PicoMarq/ — what the program is, screenshots, and the download.
 
@@ -27,7 +27,10 @@ Launch the extracted app once. In **Edit > Settings > File associations…**, ch
 - **Two views of one file.** Write in the formatted view with headings, italics, bold, quotations, lists, task lists, links, pictures, tables, footnotes, math and diagrams. Press `Ctrl+Shift+M` to see the Markdown source in bundled IBM Plex Mono. The toolbar stays in both views.
 - **Menus, toolbar and keys.** Every formatting command is in the Format or Insert menu with its keys beside it, and on the toolbar if you want it there. View > Customize Toolbar (or a right-click on the toolbar) opens a command chooser with drag-to-reorder, separators, flexible space, presets and portable JSON import and export. A toolbar wider than the window continues on a second row.
 - **Pictures, linked or embedded.** Adding a picture asks which. A linked picture is copied into a `pictures` folder beside the document and the document stays small; an embedded picture is inside the document. Format > Pictures converts all of a document's pictures either way, File > Save a Copy with Pictures Embedded makes a single file to send, and Save As into another folder offers to bring the linked pictures along. You can paste a picture or drop a picture file on the text.
-- **Outline.** View > Outline (`Ctrl+Shift+O`) lists the headings beside the text; a click goes to one.
+- **Fold headings.** Click the caret beside any heading from level 1 to 6. The outline follows along. Folded passages still count, save and print.
+- **Side panels.** Open either edge or both. Choose Outline (Ctrl+Shift+O), Control Panel, Markdown Source or Styles. Drag the inside border to resize. The Control Panel groups the toolbar commands and lets you move or collapse each section.
+- **Toolbar position.** Choose Left, Centered, Right or Off in Settings > Layout. The button beside the zoom percentage hides or restores the toolbar.
+- **Four sample themes.** Choose Edit > Settings > Appearance > Load Theme and open default, desert, neon or ocean from the Themes folder.
 - **Footnotes.** Insert > Footnote (`Ctrl+Alt+F`) numbers the note, adds its line at the end of the document and takes you there; the same keys bring you back. Footnotes, citations (`[@key]`) and comments (`<!-- … -->`) are saved exactly as written.
 - **Plain text.** Open a `.txt` file or choose File > New Plain Text in a Markdown window. Ctrl+N opens another document of the current type. Plain-text mode treats Markdown punctuation literally and turns off automatic smart typography. File > Convert to Markdown… continues a text file in the formatted editor; the original `.txt` stays on disk.
 - **Other programs' files.** Markdown and text files in UTF-8, UTF-16 (either byte order) and Windows-1252 open with their characters intact and are saved in their own encoding with their own line endings. New files use UTF-8. A file that is not text is refused, never overwritten.
@@ -68,6 +71,8 @@ On Windows, `build-windows.cmd` installs dependencies, runs the unit tests and b
 To reproduce the release build, start from a fresh extraction of the source ZIP. `npm run package:windows` builds the renderer and packages it with the pinned official Windows x64 Electron runtime, the PicoMarQ icon and the application version.
 
 ## History
+
+Version 1.8.0 adds folding, two resizable side panels, a live source preview, style previews, configurable toolbar placement and four themes. The new editing controls appear only in Markdown windows.
 
 Version 1.7.1 moves the editing library to a version that corrects a flaw in the way pasted passages are read (prosemirror-view 1.42.4, with prosemirror-model 1.25.11). What a paste gives is unchanged; nothing else in the program changes.
 

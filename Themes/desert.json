@@ -1,0 +1,54 @@
+{
+  "format": "PicoMarQ Theme",
+  "version": 1,
+  "appearance": {
+    "theme": {
+      "mode": "light"
+    },
+    "editorFont": {
+      "baseFontFamily": "system-font",
+      "systemFontFamily": "Noto Serif",
+      "baseFontSize": 16,
+      "boldWeight": 800,
+      "lineHeight": 1.65
+    },
+    "editorWidth": "full",
+    "customEditorWidthPx": 820,
+    "interfaceZoom": 1,
+    "toolbarIconScale": 1,
+    "customColorsLight": {
+      "bg": "#F4E7CE",
+      "bg-secondary": "#E9D7B7",
+      "bg-muted": "#EAD8B9",
+      "bg-emphasis": "#DFC39B",
+      "text": "#32291F",
+      "heading-1": "#804027",
+      "heading-2": "#775026",
+      "heading-3": "#6B5C28",
+      "heading-4": "#674C36",
+      "bold": "#713E2D",
+      "italic": "#9B4534",
+      "text-muted": "#685843",
+      "border": "#BDA27D",
+      "accent": "#8B4027",
+      "selection": "#EDCF83"
+    },
+    "customColorsDark": {
+      "bg": "#30271F",
+      "bg-secondary": "#241E18",
+      "bg-muted": "#413328",
+      "bg-emphasis": "#54402C",
+      "text": "#F5E8D3",
+      "heading-1": "#FFD493",
+      "heading-2": "#F5BB8C",
+      "heading-3": "#D9DA9D",
+      "heading-4": "#E3C19A",
+      "bold": "#FBE3B6",
+      "italic": "#FFAA9B",
+      "text-muted": "#CAB89E",
+      "border": "#665139",
+      "accent": "#E7B477",
+      "selection": "#76583A"
+    }
+  }
+}

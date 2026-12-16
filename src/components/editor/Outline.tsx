@@ -1,56 +1,50 @@
-import { IconButton } from "../ui";
-import { XIcon } from "../icons";
-import { cn } from "../../lib/utils";
-import { mod, shift, shortcut } from "../../lib/platform";
-import type { OutlineEntry } from "../../lib/outline";
+import { useEffect, useState } from 'react';
+import type { Editor } from '@tiptap/react';
+import type { OutlineEntry } from '../../lib/outline';
+import { foldKey, toggleFold } from './HeadingFolds';
 
-/**
- * The outline: the document's headings in a strip beside the text. A click
- * goes to the heading; the one the caret is under is marked.
- */
-export function Outline({ entries, current, onGo, onClose }: {
+export function Outline({ editor, source, entries, current, onGo }: {
+  editor: Editor;
+  source: boolean;
   entries: OutlineEntry[];
-  /** The heading the caret is under, or -1. */
   current: number;
   onGo: (index: number) => void;
-  onClose: () => void;
 }) {
-  // A document that starts at Heading 2 is not set in for it.
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    let sections = foldKey.getState(editor.state)?.sections.size;
+    // A paragraph added to an empty section changes the caret even if every
+    // heading stays in place. Fold-only changes do not fire a document update.
+    const changed = ({ transaction }: { transaction: import('@tiptap/pm/state').Transaction }) => {
+      const count = foldKey.getState(editor.state)?.sections.size;
+      if (transaction.getMeta(foldKey) || count !== sections) refresh(n => n + 1);
+      sections = count;
+    };
+    editor.on('transaction', changed);
+    return () => { editor.off('transaction', changed); };
+  }, [editor]);
+  const folds = !source ? foldKey.getState(editor.state) : undefined;
   const top = entries.reduce((least, entry) => Math.min(least, entry.level), 6);
-  return (
-    <aside data-outline aria-label="Outline" className="w-52 shrink-0 border-r border-border flex flex-col min-h-0 bg-bg text-xs select-none">
-      <div className="h-7 shrink-0 flex items-center justify-between pl-3 pr-1 border-b border-border text-text-muted">
-        <span className="font-medium">Outline</span>
-        <IconButton size="xs" title={`Hide Outline (${shortcut(mod, shift, "O")})`} onClick={onClose}>
-          <XIcon className="w-3.5 h-3.5 stroke-[1.6]" />
-        </IconButton>
-      </div>
-      <div className="flex-1 min-h-0 overflow-y-auto py-1" role="list">
-        {entries.length === 0 ? (
-          <p className="px-3 py-2 text-text-muted leading-relaxed">
-            No headings yet. A line set as a heading (Format &gt; Heading) is listed here. Click it to go there.
-          </p>
-        ) : entries.map((entry, index) => (
-          <button
-            key={`${index}:${entry.at}`}
-            type="button"
-            role="listitem"
-            title={entry.text}
-            aria-current={index === current ? "location" : undefined}
-            tabIndex={-1}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => onGo(index)}
-            className={cn(
-              "block w-full text-left truncate py-1 pr-2 cursor-pointer hover:bg-bg-muted",
-              index === current ? "bg-bg-emphasis text-text font-medium" : "text-text",
-              entry.level === top && "font-medium",
-            )}
-            style={{ paddingLeft: 12 + (entry.level - top) * 12 }}
-          >
-            {entry.text || <span className="text-text-muted italic">(empty heading)</span>}
-          </button>
-        ))}
-      </div>
-    </aside>
-  );
+  let hiddenUntil = 0;
+  return <div data-outline className="panel-scroll" role="list" aria-label="Outline">
+    {!entries.length && <p className="px-3 py-2 text-text-muted leading-relaxed">
+      No headings yet. Choose Format &gt; Heading to add one.
+    </p>}
+    {entries.map((entry, index) => {
+      if (entry.at < hiddenUntil) return null;
+      const section = folds?.sections.get(entry.at);
+      const closed = folds?.closed.has(entry.at);
+      if (section && closed) hiddenUntil = section.end;
+      const label = entry.text || '(empty heading)';
+      return <div role="listitem" key={index} className="outline-row" data-level={entry.level}
+        aria-current={index === current ? 'location' : undefined}
+        style={{ paddingLeft: 3 + (entry.level - top) * 12, fontWeight: entry.level === top ? 500 : undefined }}>
+        {section ? <button type="button" className="outline-caret" aria-expanded={!closed}
+          title={closed ? 'Expand section' : 'Collapse section'} aria-label={(closed ? 'Expand ' : 'Collapse ') + label}
+          onMouseDown={e => e.preventDefault()} onClick={() => toggleFold(editor.view, entry.at)}/> : <span/>}
+        <button type="button" title={label} className="truncate" onMouseDown={e => e.preventDefault()}
+          onClick={() => onGo(index)}>{label}</button>
+      </div>;
+    })}
+  </div>;
 }

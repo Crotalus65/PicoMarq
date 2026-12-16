@@ -51,6 +51,7 @@ async function main() {
   });
   await fs.rm(path.join(release, 'electron.exe'));
   const exeSum = await sha256(path.join(release, `${name}.exe`));
+  await fs.cp('Themes',path.join(release,'Themes'),{recursive:true});
   await fs.cp('Toolbars',path.join(release,'Toolbars'),{recursive:true});
   await fs.copyFile('START-HERE.txt', path.join(release, 'START-HERE.txt'));
   await fs.copyFile('docs/KEYBOARD-SHORTCUTS.md', path.join(release, 'KEYBOARD-SHORTCUTS.md'));

@@ -107,7 +107,7 @@ function DocumentApp() {
   const [editorGeneration, setEditorGeneration] = useState(0);
   const persistQueue = useRef(Promise.resolve());
   const savingRef = useRef(0);
-  const { setInterfaceZoom, interfaceZoom, outlineOpen, setOutlineOpen, smartTypography, setSmartTypography } = useTheme();
+  const { setInterfaceZoom, interfaceZoom, toolbarAlignment, toolbarVisible, setToolbarPosition, smartTypography, setSmartTypography } = useTheme();
   // Help > User Guide, Keyboard Shortcuts, What's New, License Notices: the page shown, or none.
   const [help, setHelp] = useState<HelpTab | null>(null);
   const commandsRef = useRef<(command: DesktopCommand) => Promise<void>>(async () => {});
@@ -350,7 +350,7 @@ function DocumentApp() {
       case 'customize-toolbar': if (!isPlainText(workspaceRef.current?.documents[0])) setCustomizing(true); break;
       // Insert and Format menus: one of the toolbar's commands, by its id.
       case 'toolbar-command': showSettings(false); if (command.id) handle?.runCommand(command.id); break;
-      case 'toggle-outline': if (!isPlainText(workspaceRef.current?.documents[0])) { showSettings(false); setOutlineOpen(!outlineOpen); } break;
+      case 'toggle-outline': if (!isPlainText(workspaceRef.current?.documents[0])) { showSettings(false); handle?.command('toggle-outline'); } break;
       case 'toggle-smart-typography': setSmartTypography(!smartTypography); break;
       case 'zoom-in': setInterfaceZoom(value => value + 0.1); break;
       case 'zoom-out': setInterfaceZoom(value => value - 0.1); break;
@@ -413,7 +413,8 @@ function DocumentApp() {
       if (zoomAction) { event.preventDefault(); dispatch({ action: zoomAction }); return; }
       if (window.desktop) return;
       const actions: Record<string, string> = { n: 'new', o: 'open', w: 'close-document', s: 'save', ',': 'settings', p: 'print' };
-      if (event.shiftKey && event.key.toLowerCase() === 'm') { event.preventDefault(); dispatch({ action: 'source' }); }
+      if (event.shiftKey && event.key.toLowerCase() === 'o') { event.preventDefault(); dispatch({ action: 'toggle-outline' }); }
+      else if (event.shiftKey && event.key.toLowerCase() === 'm') { event.preventDefault(); dispatch({ action: 'source' }); }
       else if (actions[event.key.toLowerCase()]) { event.preventDefault(); dispatch({ action: actions[event.key.toLowerCase()] }); }
     };
     const wheel = (event: WheelEvent) => { if (!event.ctrlKey && !event.metaKey) return; event.preventDefault(); dispatch({ action: event.deltaY < 0 ? 'zoom-in' : 'zoom-out' }); };
@@ -457,6 +458,18 @@ function DocumentApp() {
               void invoke('zoom_menu', { x: bounds.left, y: bounds.top }).catch(() => {});
             }}
           >{Math.round(interfaceZoom * 100)}%</button>
+          {!isPlainText(doc) && (
+            <button type="button" aria-label="Toggle toolbar" aria-pressed={toolbarVisible}
+              title={toolbarVisible ? 'Hide toolbar' : 'Show toolbar'}
+              className="hover:bg-bg-emphasis hover:text-text rounded px-1 py-0.5"
+              onMouseDown={event => event.preventDefault()}
+              onClick={() => setToolbarPosition(toolbarVisible ? 'off' : toolbarAlignment)}>
+              <svg aria-hidden="true" width="17" height="16" viewBox="0 0 20 18" fill="none" stroke="currentColor" strokeWidth="1.4">
+                <rect x="1.5" y="2" width="17" height="14" rx="2"/>
+                <path d={toolbarVisible ? 'M2 8h16 M4 5h2 M8 5h2 M12 5h2' : 'M6 11l4-4 4 4'}/>
+              </svg>
+            </button>
+          )}
         </div>
       </footer>
     </div>

@@ -39,11 +39,11 @@ Each document opens in its own window. Opening a file that is already open bring
 
 ### Formatting (Markdown documents)
 
-There are three ways to every formatting command: the **Format** and **Insert** menus, the toolbar, and the keyboard. The keys are listed in **Help > Keyboard Shortcuts** and in each tooltip and menu.
+Use the **Format** and **Insert** menus, the toolbar, the side panels or keyboard shortcuts to format your work. The keys are listed in **Help > Keyboard Shortcuts** and in each tooltip and menu.
 
 - **Format** holds Bold, Italic, Underline, Strikethrough and Inline Code; headings; lists; Blockquote; the table commands; the picture commands; Remove Link; and Clear Formatting.
 - **Insert** holds Link, Picture, Table, Horizontal Rule, Footnote, Code Block, Math Formula and Mermaid Diagram.
-- The **toolbar** holds the commands you choose. Right-click it, or use **View > Customize Toolbar**, to add, remove and arrange buttons. If the buttons do not fit in one row, the toolbar grows a second row.
+- The **toolbar** holds the commands you choose. Right-click it, or use **View > Customize Toolbar**, to add, remove and arrange buttons. Buttons wrap to another row when necessary. In **Edit > Settings > Layout > Toolbar**, choose **Off**, **Left**, **Centered** or **Right**. The small toolbar button beside the zoom percentage hides the toolbar or restores its last position. You can still use **View > Customize Toolbar** when it is hidden.
 
 You can also type the Markdown marks themselves. `# ` at the start of a line makes a heading, `- ` a bullet list, `1. ` a numbered list, `> ` a quotation, and `**word**` makes a word bold. Backspace right after such a change gives back what you typed.
 
@@ -118,11 +118,26 @@ In Markdown, lines that follow one another without an empty line between them ar
 
 ### Markdown Source (Markdown documents)
 
-**View > Markdown Source** (Ctrl+Shift+M) shows the file's text with its marks, and the same command goes back. The toolbar stays; the commands that work on formatted text are gray. Bold and Italic put the Markdown marks around the selection. Tab types a tab.
+**View > Markdown Source** (Ctrl+Shift+M) shows the file's text with its marks, and the same command goes back. If the toolbar is visible, commands that require formatted text turn gray. Bold and Italic put the Markdown marks around the selection. Tab types a tab.
 
-### The outline (Markdown documents)
+### Folding a section
 
-**View > Outline** (Ctrl+Shift+O) lists the document's headings beside the text. Click a heading to go to it. The heading you are writing under is marked.
+In the formatted view, click the caret beside a heading to hide everything up to the next heading of the same or higher rank. For example, folding Heading 2 also hides the Heading 3 sections beneath it. Click again to open it. All six levels work. An empty section has no caret.
+
+Folding a parent preserves the folds inside it. The Outline and the text fold together. Find opens a section when it reaches a match. If a deletion would reach into hidden text, PicoMarQ opens it first so you can check the passage and repeat the edit.
+
+Folds last while you work in the document. They do not change the file, the undo history or the word count. Saving and printing include all the text.
+
+### Side panels
+
+Click the caret halfway down the left or right edge. Drag a panel’s inside border to resize it. Use the edge caret or the close button to hide the panel. PicoMarQ remembers the views, widths and open panels. A narrow window can temporarily show just the last panel you used. Widen the window to see both again.
+
+Each panel has four tabs. If you choose a view that is already open on the other side, the panels trade views.
+
+- **Outline** (View > Outline, Ctrl+Shift+O) shows the headings and marks the current one. Click the wording to jump to the heading. Click its caret to fold or open the section. In the editable Markdown source, the Outline navigates by heading line.
+- **Control Panel** groups commands under Text, Special formatting, Tables, Editing, and File and appearance. Hover over a button for its name and shortcut. Click a group title to close or reopen it. The up and down arrows move the group. The arrangement is saved. Outside a table, only **Insert Table** is available in Tables. Select the table dimensions on its grid.
+- **Markdown Source** shows a read-only copy that follows your edits. Select and copy text directly. Scrolling either pane moves the other to the same proportion of the document. Choose **Edit source** or press Ctrl+Shift+M to switch the main editor to source. Choose **Formatted view** to return.
+- **Styles** shows how the built-in paragraph and character styles look. Put the cursor in a paragraph or select some words and click a style. Active formatting is highlighted.
 
 <!-- /markdown-only -->
 
@@ -163,9 +178,11 @@ Ctrl+Plus and Ctrl+Minus make the text larger and smaller, ten percent at a time
 | --- | --- |
 | **Appearance** | Light or Dark, the colors of each, and saved themes: **Save Theme** writes the whole look to a file, **Load Theme** reads one, **Restore Default Theme** goes back to PicoMarQ's own. |
 | **Typography** | Font, size, line spacing and weight, set separately for Markdown and for plain text. |
-| **Layout** | Page width, text zoom, the size of the toolbar icons, and page numbers on printouts. |
+| **Layout** | Page width, text zoom, toolbar position in Markdown windows, icon size and page numbers on printouts. |
 | **Writing** | Smart Typography, what happens when you add a picture, and the spelling dictionary. |
 | **Startup** | Whether PicoMarQ reopens the last session's documents or starts with a blank one. |
+
+**Try a theme.** In **Appearance > Saved Themes**, choose **Load Theme**. The **Themes** folder beside PicoMarQ.exe includes **default**, **desert**, **neon** and **ocean**. Save your own theme first if you want to switch back. The supplied default theme uses Open Sans and desert uses Noto Serif. If a named font is missing, PicoMarQ uses its fallback font. **Restore Default Theme** returns to the built-in appearance.
 
 On Windows, **File associations** (at the top of Settings) lets you make PicoMarQ the program that opens `.md` and `.txt` files.
 

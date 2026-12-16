@@ -1,6 +1,7 @@
 import type { Settings } from '../types/note';
 export interface DesktopCommand { action: string; path?: string; id?: string; token?: string; word?: string; src?: string; x?: number; y?: number; value?: number }
 export interface ViewState {
+  panels?: Settings['panels'];
   sourceMode?: boolean;
   selection?: { anchor: number; head: number };
   sourceSelection?: { start: number; end: number; direction?: 'forward' | 'backward' | 'none' };

@@ -1,0 +1,26 @@
+{
+  "format": "PicoMarQ Theme",
+  "version": 1,
+  "appearance": {
+    "theme": {
+      "mode": "light"
+    },
+    "editorFont": {
+      "baseFontFamily": "system-font",
+      "systemFontFamily": "Open Sans",
+      "baseFontSize": 18,
+      "boldWeight": 800,
+      "lineHeight": 1.5
+    },
+    "editorWidth": "full",
+    "customEditorWidthPx": 768,
+    "interfaceZoom": 1,
+    "toolbarIconScale": 1,
+    "customColorsLight": {
+      "italic": "#d00005"
+    },
+    "customColorsDark": {
+      "italic": "#ff6f6f"
+    }
+  }
+}

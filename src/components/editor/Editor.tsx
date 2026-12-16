@@ -56,7 +56,6 @@ function isAllowedUrlScheme(url: string): boolean {
     return false;
   }
 }
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ibmPlexMonoFamily, useTheme } from "../../context/ThemeContext";
 import { Frontmatter } from "./Frontmatter";
 import { BlockMathEditor } from "./BlockMathEditor";
@@ -75,12 +74,15 @@ import { parseMarkdown } from "../../lib/markdown-parse";
 import { isRelativeLink, normalizeUrl, shouldAutoLink } from "../../lib/links";
 import { hasRichFormatting, withoutStyleSheets, wordListsToHtml } from "../../lib/paste-html";
 import { isLinkedFile, pictureCount, pictureKind } from "../../lib/pictures";
-import { cn } from "../../lib/utils";
-import { ToolbarButton, Tooltip } from "../ui";
+import { Tooltip } from "../ui";
 import { SpinnerIcon, CircleCheckIcon, RefreshCwIcon } from "../icons";
-import { commandById, commandActive, commandEnabled, formatBarStateKey, menuState, type ToolbarContext, type ToolbarState } from './ToolbarCommands';
-import { Outline } from "./Outline";
+import { commandById, toolbarCommands, commandEnabled, formatBarStateKey, menuState, type ToolbarContext, type ToolbarState } from './ToolbarCommands';
+import { HeadingFolds, reveal } from "./HeadingFolds";
+import { PanelDock, usePanels } from "./Panels";
+import { FormatBar } from "./FormatBar";
 import { currentHeading, outlineOfMarkdown, sameOutline, type OutlineEntry } from "../../lib/outline";
+
+const allButtons = toolbarCommands.filter(c => !c.menu).map(c => c.id);
 
 // Standard number-field shortcuts for KaTeX (shared between inline and block math)
 const katexMacros: Record<string, string> = {
@@ -90,80 +92,6 @@ const katexMacros: Record<string, string> = {
   "\\Q": "\\mathbb{Q}",
   "\\C": "\\mathbb{C}",
 };
-
-// GridPicker component for table insertion
-interface GridPickerProps {
-  onSelect: (rows: number, cols: number) => void;
-}
-
-function GridPicker({ onSelect }: GridPickerProps) {
-  const [hovered, setHovered] = useState({ row: 3, col: 3 });
-
-  return (
-    <>
-      <div className="grid grid-cols-5 gap-1">
-        {Array.from({ length: 25 }).map((_, i) => {
-          const row = Math.floor(i / 5) + 1;
-          const col = (i % 5) + 1;
-          const isHighlighted = row <= hovered.row && col <= hovered.col;
-
-          return (
-            <div
-              key={i}
-              className={cn(
-                "w-5.5 h-5.5 border rounded cursor-pointer transition-colors",
-                isHighlighted
-                  ? "bg-accent/20 border-accent/50"
-                  : "border-border hover:border-accent/50",
-              )}
-              onMouseEnter={() => setHovered({ row, col })}
-              onClick={() => onSelect(row, col)}
-            />
-          );
-        })}
-      </div>
-      <p className="text-xs text-center mt-2 text-text-muted">
-        {hovered.row} × {hovered.col} table
-      </p>
-    </>
-  );
-}
-
-interface FormatBarProps {
-  editor: TiptapEditor | null;
-  /** What the commands act through, besides the editor. */
-  context: Omit<ToolbarContext, "editor">;
-  state: ToolbarState;
-  onCustomize: () => void;
-}
-// The toolbar. It stays in place in Markdown Source, where the commands that
-// act on formatted text are grayed out (through 1.6.1 the whole toolbar went
-// away there, and with it Save, Find and the rest). Buttons that do not fit
-// in one row go on to the next (they used to scroll out of sight).
-function FormatBar({ editor, context, state, onCustomize }: FormatBarProps) {
-  const { toolbarIconScale, toolbarLayout } = useTheme();
-  const [openMenu,setOpenMenu] = useState<string | null>(null);
-  if (!editor) return null;
-  const ctx: ToolbarContext = {editor,...context};
-  return <div data-formatting-toolbar data-icon-size={toolbarIconScale} role="toolbar" aria-label="Toolbar" className="min-h-8 flex flex-wrap items-center gap-x-1 px-3 border-b border-border" onContextMenu={e=>{e.preventDefault();onCustomize()}}>
-    {toolbarLayout.map((id,index)=>{
-      if(id==='separator') return <div key={index} className="w-px h-4.5 border-l border-border mx-2 shrink-0"/>;
-      if(id==='space') return <div key={index} className="flex-1 min-w-0"/>;
-      const command=commandById.get(id); if(!command) return null;
-      const Icon=command.icon;
-      const title=command.label+(command.shortcut??'');
-      const disabled=!commandEnabled(command,editor,state);
-      const isActive=commandActive(command,editor,state);
-      if(id==='table'||command.menu) return <DropdownMenu.Root key={id} open={openMenu===id} onOpenChange={open=>setOpenMenu(open?id:null)}>
-        <Tooltip content={title}><DropdownMenu.Trigger asChild><ToolbarButton disabled={disabled||state.source} className="disabled:opacity-40 disabled:cursor-not-allowed" aria-label={command.label} isActive={isActive}><Icon className="w-4.5 h-4.5 stroke-[1.5]"/></ToolbarButton></DropdownMenu.Trigger></Tooltip>
-        <DropdownMenu.Portal><DropdownMenu.Content className="p-2.5 bg-bg border border-border rounded-md shadow-lg z-50" onCloseAutoFocus={e=>e.preventDefault()}>
-          {id==='table'?<GridPicker onSelect={(rows,cols)=>{editor.chain().focus().insertTable({rows,cols,withHeaderRow:true}).run();setOpenMenu(null)}}/>:command.menu?.map(item=>{const c=commandById.get(item)!;const MenuIcon=c.icon;return <DropdownMenu.Item key={item} disabled={!commandEnabled(c,editor,state)} className="flex gap-2 items-center text-xs px-2 py-1.5 rounded cursor-pointer outline-none data-[highlighted]:bg-bg-emphasis data-[disabled]:opacity-40" onSelect={()=>c.run?.(ctx)}><MenuIcon className="w-4 h-4"/><span>{c.label}</span>{c.shortcut&&<span className="ml-auto pl-6 text-text-muted">{c.shortcut.trim().slice(1,-1)}</span>}</DropdownMenu.Item>})}
-        </DropdownMenu.Content></DropdownMenu.Portal>
-      </DropdownMenu.Root>;
-      return <ToolbarButton key={id} title={title} aria-label={title} disabled={disabled} className="disabled:opacity-40 disabled:cursor-not-allowed" isActive={isActive} onMouseDown={e=>e.preventDefault()} onClick={()=>command.run?.(ctx)}><Icon className="w-4.5 h-4.5 stroke-[1.5]"/></ToolbarButton>;
-    })}
-  </div>;
-}
 
 // Data source for preview mode — bypasses NotesContext
 export interface PreviewModeData {
@@ -372,12 +300,12 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
   const pendingSourceSessionRef = useRef<ViewState | null>(null);
   const documentPathRef = useRef(previewMode.documentPath ?? null);
   documentPathRef.current = previewMode.documentPath ?? null;
-  const { textDirection, smartTypography, toolbarLayout, outlineOpen, setOutlineOpen } = useTheme();
+  const { textDirection, smartTypography, toolbarLayout, toolbarVisible } = useTheme();
   const layoutRef = useRef(toolbarLayout);
-  layoutRef.current = toolbarLayout;
   const plainText = previewMode.plainText ?? /\.txt$/i.test(previewMode.documentPath ?? "");
-  // The outline belongs to Markdown documents.
-  const showOutline = outlineOpen && !plainText;
+  const panels = usePanels(initialSession?.panels, plainText);
+  const showOutline = panels.shown('outline');
+  layoutRef.current = panels.shown('control') || panels.shown('styles') ? allButtons : toolbarLayout;
   // Read by the as-you-type rules on every keystroke, so the Settings toggle
   // applies immediately.
   const smartTypographyRef = useRef(smartTypography);
@@ -543,6 +471,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
         const container = scrollContainerRef.current;
         if (match && container && activeRef.current) {
           const rect = container.getBoundingClientRect();
+          reveal(view, match.from, match.to);
           const coords = view.coordsAtPos(match.from);
           container.scrollTo({ top: container.scrollTop + coords.top - rect.top - container.clientHeight / 2, behavior: 'smooth' });
         }
@@ -710,6 +639,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
   const editor = useEditor({
     textDirection,
     extensions: [
+      ...(plainText ? [] : [HeadingFolds]),
       StarterKit.configure({
         heading: {
           levels: [1, 2, 3, 4, 5, 6],
@@ -1090,6 +1020,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
     // as it was. (One change for each match takes minutes when there are
     // very many.)
     const { doc, schema, tr } = editor.state;
+    tr.setMeta('replaceAll', true);
     for (let last = currentMatches.length - 1; last >= 0;) {
       const paragraphStart = doc.resolve(currentMatches[last].from).start();
       let first = last;
@@ -2147,6 +2078,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
       textarea.scrollTop = entry.at === 0 ? 0 : Math.max(0, textareaOffsetTops(textarea, [entry.at])[0] - 8);
       return;
     }
+    reveal(editor.view, entry.at);
     const position = Math.min(entry.at + 1, editor.state.doc.content.size);
     editor.chain().focus(undefined, { scrollIntoView: false }).setTextSelection(position).run();
     const heading = editor.view.nodeDOM(entry.at);
@@ -2245,6 +2177,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
         if (!activeRef.current) return resumeSessionRef.current ?? {};
         const textarea = scrollContainerRef.current?.querySelector("textarea");
         return {
+          ...(!plainText && { panels: panels.value }),
           sourceMode: sourceModeRef.current,
           selection: { anchor: editor.state.selection.anchor, head: editor.state.selection.head },
           sourceSelection: textarea ? { start: textarea.selectionStart, end: textarea.selectionEnd, direction: textarea.selectionDirection } : undefined,
@@ -2263,7 +2196,8 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
       linkedPictures,
       runCommand,
       command: (action) => {
-        if (action === 'source') toggleSourceMode();
+        if (action === 'toggle-outline' && !plainText) panels.toggleOutline();
+        else if (action === 'source') toggleSourceMode();
         else if (action === 'add-picture' && !plainText) void handleAddImage();
         else if (action === 'footnote') insertFootnote();
         else if (action === 'embed-pictures') void convertPictures("embedded");
@@ -2295,7 +2229,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
         }
       },
     });
-  }, [editor, currentNote, sourceMode, sourceContent, onHandleReady, getMarkdown, toggleSourceMode, openEditorSearch, applySmartTypography, handleSourceChange, plainText, insertPicture, linkedPictures, handleAddImage, convertPictures, saveEmbeddedCopy, runCommand, insertFootnote, wrapSourceSelection]);
+  }, [editor, currentNote, sourceMode, sourceContent, onHandleReady, getMarkdown, toggleSourceMode, openEditorSearch, applySmartTypography, handleSourceChange, plainText, insertPicture, linkedPictures, handleAddImage, convertPictures, saveEmbeddedCopy, runCommand, insertFootnote, wrapSourceSelection, panels.value, panels.widths.left, panels.widths.right]);
 
   // Source view: the count needs a full Markdown parse (so formatting markers
   // and link targets are excluded exactly as in the formatted view), which is
@@ -2437,7 +2371,15 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
   if (!currentNote) return <div className="flex-1 flex items-center justify-center"><SpinnerIcon className="w-6 h-6 animate-spin" /></div>;
 
   // What the FormatBar is about to show; selection updates compare against it.
-  formatStateRef.current = editor ? formatBarStateKey(editor, toolbarLayout, toolbarStateRef.current) : null;
+  formatStateRef.current = editor ? formatBarStateKey(editor, layoutRef.current, toolbarStateRef.current) : null;
+
+  const dock = (side: 'left' | 'right') => !plainText && editor && (
+    <PanelDock side={side} panels={panels} editor={editor} context={toolbarContext}
+      state={toolbarStateRef.current} entries={outline} current={outlineCurrent} onGo={goToHeading}
+      scrollRef={scrollContainerRef} source={sourceMode ? sourceContent : undefined}
+      readSource={() => formattedChangedRef.current ? getMarkdown(editor) : markdownDraftRef.current}
+      onEdit={toggleSourceMode} />
+  );
 
   return (
     <div className="flex-1 flex flex-col bg-bg overflow-hidden">
@@ -2473,7 +2415,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
       </div>
 
       {/* The toolbar: Markdown documents only. */}
-      <div data-format-bar hidden={plainText}>
+      <div data-format-bar hidden={plainText || !toolbarVisible}>
         <FormatBar
           editor={editor}
           context={toolbarContext}
@@ -2522,9 +2464,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
       )}
 
       <div className="flex-1 flex min-h-0">
-      {showOutline && (
-        <Outline entries={outline} current={outlineCurrent} onGo={goToHeading} onClose={() => setOutlineOpen(false)} />
-      )}
+      {dock('left')}
       {/* Editor content area with resize handles overlay */}
       <div data-editor-content-area className="flex-1 min-w-0 relative overflow-hidden">
         {!sourceMode && (
@@ -2622,6 +2562,7 @@ export function Editor({ previewMode, active = true, initialSession, resumeSessi
           </div>
         </div>
       </div>
+      {dock('right')}
       </div>
     </div>
   );
